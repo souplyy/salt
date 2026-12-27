@@ -36,6 +36,23 @@ from salt.exceptions import CommandExecutionError
 log = logging.getLogger(__name__)
 
 
+def _shadow_algorithm_and_salt(passwd):
+    """
+    Extract the algorithm identifier and reusable salt from a shadow hash.
+    """
+    parts = passwd.split("$")
+    if len(parts) < 4:
+        raise ValueError("shadow hash does not contain a salt")
+
+    algorithm = parts[1]
+    if parts[2].startswith("rounds="):
+        if len(parts) < 5:
+            raise ValueError("shadow hash with rounds does not contain a salt")
+        return algorithm, f"{parts[2]}${parts[3]}"
+
+    return algorithm, parts[2]
+
+
 def _group_changes(cur, wanted, remove=False):
     """
     Determine if the groups need to be changed
@@ -656,9 +673,9 @@ def present(
             "6": "sha512",
         }
         try:
-            _, algo, shadow_salt, shadow_hash = __salt__["shadow.info"](name)[
-                "passwd"
-            ].split("$", 4)
+            algo, shadow_salt = _shadow_algorithm_and_salt(
+                __salt__["shadow.info"](name)["passwd"]
+            )
             if algo == "1":
                 log.warning("Using MD5 for hashing passwords is considered insecure!")
             log.debug(

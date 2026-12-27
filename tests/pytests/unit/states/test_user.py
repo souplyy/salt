@@ -18,6 +18,28 @@ def configure_loader_modules():
     return {user: {}}
 
 
+@pytest.mark.parametrize(
+    ("passwd", "algorithm", "salt"),
+    (
+        ("$6$salt$hash", "6", "salt"),
+        ("$5$salt$hash", "5", "salt"),
+        (
+            "$6$rounds=656000$PiGA3V2o$eaAfTU0e1iUFcQycB94otS66",
+            "6",
+            "rounds=656000$PiGA3V2o",
+        ),
+    ),
+)
+def test_shadow_algorithm_and_salt(passwd, algorithm, salt):
+    assert user._shadow_algorithm_and_salt(passwd) == (algorithm, salt)
+
+
+@pytest.mark.parametrize("passwd", ("", "not-a-hash", "$6$rounds=10$salt"))
+def test_shadow_algorithm_and_salt_rejects_missing_salt(passwd):
+    with pytest.raises(ValueError, match="does not contain a salt"):
+        user._shadow_algorithm_and_salt(passwd)
+
+
 def test_present():
     """
     Test to ensure that the named user is present with
