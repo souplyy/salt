@@ -212,3 +212,21 @@ def test_resource_pillar_key_default_and_override():
         salt.utils.resources.resource_pillar_key({"resource_pillar_key": 7})
         == "resources"
     )
+
+
+def test_bare_resource_ids_in_cache_scans_grains_once():
+    grains_cache = MagicMock()
+    grains_cache.list.return_value = ["minion-1", "minion-2"]
+    grains_cache.fetch.side_effect = [
+        {"salt_resources": {"dummy": ["first-resource"]}},
+        {"salt_resources": {"dummy": ["second-resource"]}},
+    ]
+
+    opts = {"minion_data_cache": True}
+    assert salt.utils.resources.bare_resource_ids_in_minion_data_cache(
+        opts,
+        ["first-resource", "second-resource", "missing-resource"],
+        cache=grains_cache,
+    ) == {"first-resource", "second-resource"}
+    grains_cache.list.assert_called_once_with("grains")
+    assert grains_cache.fetch.call_count == 2

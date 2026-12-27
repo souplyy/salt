@@ -1983,3 +1983,24 @@ def test_check_grain_minions_trie_dispatch_pcre(opts):
     # Positional path: (cache, bank, opts, expr, delimiter, regex_match)
     args = trie_dispatch.call_args.args
     assert args[5] is True
+
+
+def test_check_minions_list_scans_grains_cache_once_for_unknown_ids(opts):
+    """Unknown list tokens share one grains-cache scan. Regression test for #71186."""
+    opts["minion_data_cache"] = True
+    fake_cache = MagicMock()
+    fake_cache.list.return_value = ["m1", "m2"]
+    fake_cache.fetch.side_effect = lambda bank, mid: {
+        "salt_resources": {"dummy": [f"{mid}-resource"]}
+    }
+
+    with patch("salt.cache.factory", return_value=fake_cache):
+        ck = salt.utils.minions.CkMinions(opts)
+        result = ck._check_list_minions(
+            ["m1-resource", "unknown-1", "unknown-2", "m2-resource"], greedy=True
+        )
+
+    assert result["minions"] == ["m1-resource", "m2-resource"]
+    assert result["missing"] == ["unknown-1", "unknown-2"]
+    fake_cache.list.assert_called_once_with("grains")
+    assert fake_cache.fetch.call_count == 2

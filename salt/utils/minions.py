@@ -694,14 +694,23 @@ class CkMinions:
         acc = set(matched)
         extra = []
         try:
+            registry_matches = set()
+            cache_candidates = []
             for token in expr:
                 if token in acc:
                     continue
-                if self.registry.resolve_bare_resource_id(
-                    token
-                ) or salt.utils.resources.bare_resource_id_in_minion_data_cache(
-                    self.opts, token, cache=self.cache
-                ):
+                if self.registry.resolve_bare_resource_id(token):
+                    registry_matches.add(token)
+                else:
+                    cache_candidates.append(token)
+
+            cache_matches = salt.utils.resources.bare_resource_ids_in_minion_data_cache(
+                self.opts, cache_candidates, cache=self.cache
+            )
+            for token in expr:
+                if token in acc:
+                    continue
+                if token in registry_matches or token in cache_matches:
                     extra.append(token)
                     acc.add(token)
                     if not ignore_missing and token in missing:
