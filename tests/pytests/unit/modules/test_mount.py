@@ -953,6 +953,39 @@ def test_set_fstab_ceph_special_filesystem():
             assert result == "new"
 
 
+def test_set_fstab_overlay_special_filesystem():
+    """
+    Overlay filesystems share the generic ``overlay`` device name, so
+    match_on='auto' must match on the mount point instead of the device.
+    """
+    existing_fstab_data = "overlay /tmp/other overlay lowerdir=/tmp/ro,upperdir=/tmp/rw,workdir=/tmp/work 0 0\n"
+
+    mock = MagicMock(return_value=True)
+    with patch.object(os.path, "isfile", mock):
+        with patch("salt.utils.files.fopen", mock_open(read_data=existing_fstab_data)):
+            result = mount.set_fstab(
+                name="/tmp/merged",
+                device="overlay",
+                fstype="overlay",
+                opts="lowerdir=/tmp/ro,upperdir=/tmp/rw,workdir=/tmp/work",
+                match_on="auto",
+            )
+            assert result == "new"
+
+    existing_fstab_data = "overlay /tmp/merged overlay lowerdir=/tmp/ro,upperdir=/tmp/rw,workdir=/tmp/work 0 0\n"
+    mock = MagicMock(return_value=True)
+    with patch.object(os.path, "isfile", mock):
+        with patch("salt.utils.files.fopen", mock_open(read_data=existing_fstab_data)):
+            result = mount.set_fstab(
+                name="/tmp/merged",
+                device="overlay",
+                fstype="overlay",
+                opts="lowerdir=/tmp/ro,upperdir=/tmp/rw,workdir=/tmp/work",
+                match_on="auto",
+            )
+            assert result == "present"
+
+
 @pytest.mark.parametrize(
     "name,device,opts,expected_line",
     [

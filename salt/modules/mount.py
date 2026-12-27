@@ -856,6 +856,7 @@ def set_fstab(
                 "glusterfs",
                 "btrfs",
                 "ceph",
+                "overlay",
             ]
         )
 
