@@ -323,6 +323,35 @@ def test_verify_unless_cmd_error(minion_opts):
             assert expected_result == return_result
 
 
+def test_run_check_unless_invalid_cwd_does_not_skip_state(minion_opts, tmp_path):
+    """
+    An invalid working directory must not make cmd.retcode fail in a way that
+    unless interprets as a successful condition.
+    """
+    missing_cwd = str(tmp_path / "missing")
+    low_data = {
+        "unless": "somecommand",
+        "cwd": missing_cwd,
+        "name": "echo something",
+        "state": "cmd",
+        "__id__": "this is just a test",
+        "fun": "run",
+        "__env__": "base",
+        "__sls__": "sometest",
+        "order": 10000,
+    }
+
+    with patch("salt.state.State._gather_pillar"):
+        state_obj = salt.state.State(minion_opts)
+        mock = MagicMock(side_effect=CommandExecutionError("missing cwd"))
+        with patch.dict(state_obj.functions, {"cmd.retcode": mock}):
+            return_result = state_obj._run_check(low_data)
+
+    assert return_result["result"] is False
+    assert return_result["comment"] == ["unless condition is false"]
+    mock.assert_called_once()
+
+
 def test_verify_unless_list_cmd(minion_opts):
     """
     If any of the unless commands return False (non 0) then the state should

@@ -1379,8 +1379,15 @@ class State:
                     )
                     log.debug("Last command return code: %s", cmd)
                 except CommandExecutionError:
-                    # Command failed, so notify unless to skip the item
-                    cmd = 0
+                    cwd = cmd_opts.get("cwd")
+                    if cwd and not os.path.isdir(cwd):
+                        # The condition never ran, so it cannot have confirmed
+                        # that the state should be skipped. Let the state run
+                        # and surface the invalid working directory.
+                        cmd = 100
+                    else:
+                        # Command failed, so notify unless to skip the item
+                        cmd = 0
                 if _check_cmd(cmd):
                     return ret
             elif isinstance(entry, dict):
