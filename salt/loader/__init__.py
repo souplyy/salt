@@ -1785,6 +1785,7 @@ def grains(opts, force_refresh=False, proxy=None, context=None, loaded_base_name
         opts["grains"] = {}
 
     grains_data = {}
+    grains_errors = False
     blist = opts.get("grains_blacklist", [])
     funcs = grain_funcs(
         opts, proxy=proxy, context=context or {}, loaded_base_name=loaded_base_name
@@ -1851,6 +1852,7 @@ def grains(opts, force_refresh=False, proxy=None, context=None, loaded_base_name
                     "The following CRITICAL message may not be an error; "
                     "the proxy may not be completely established yet."
                 )
+            grains_errors = True
             log.critical(
                 "Failed to load grains defined in grain file %s in "
                 "function %s, error:\n",
@@ -1890,6 +1892,7 @@ def grains(opts, force_refresh=False, proxy=None, context=None, loaded_base_name
                         else:
                             grains_data.update(ret)
                     except Exception:  # pylint: disable=broad-except
+                        grains_errors = True
                         log.critical(
                             "Failed to run proxy's grains function!", exc_info=True
                         )
@@ -1897,8 +1900,12 @@ def grains(opts, force_refresh=False, proxy=None, context=None, loaded_base_name
             pass
 
     grains_data.update(opts["grains"])
-    # Write cache if enabled
-    if opts.get("grains_cache", False):
+    # Write cache if enabled, but do not cache a partial result after a
+    # grain failure. Remove any older cache as well so it cannot mask the
+    # error again on later runs.
+    if opts.get("grains_cache", False) and grains_errors and os.path.isfile(cfn):
+        os.unlink(cfn)
+    if opts.get("grains_cache", False) and not grains_errors:
         with salt.utils.files.set_umask(0o077):
             try:
                 if salt.utils.platform.is_windows():
