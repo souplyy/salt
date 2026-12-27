@@ -220,17 +220,20 @@ if any of the watched states changes.
 
 .. code-block:: yaml
 
-    myservice:
+    myservice-config:
       file.managed:
         - name: /etc/myservice/myservice.conf
         - source: salt://myservice/files/myservice.conf
+
+    run-build:
       cmd.run:
         - name: /usr/local/sbin/run-build
         - onchanges:
-          - file: /etc/myservice/myservice.conf
+          - file: myservice-config
 
 In the example above, ``cmd.run`` will run only if there are changes in the
-``file.managed`` state.
+``file.managed`` state. The states use distinct IDs because a requisite on a
+state within the same ID would be recursive.
 
 An easy mistake to make is using ``onchanges_in`` when ``onchanges`` is the
 correct choice, as seen in this next example.
