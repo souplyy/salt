@@ -839,16 +839,21 @@ def _run(
         run_env = env
 
     else:
-        if salt.utils.platform.is_windows():
-            import nt
-
-            run_env = nt.environ.copy()
-        else:
-            run_env = os.environ.copy()
+        run_env = os.environ.copy()
         run_env.update(env)
 
     if prepend_path:
-        run_env["PATH"] = ":".join((prepend_path, run_env["PATH"]))
+        if salt.utils.platform.is_windows():
+            path_key = next((key for key in run_env if key.upper() == "PATH"), "PATH")
+            path_separator = ";"
+        else:
+            path_key = "PATH"
+            path_separator = ":"
+        current_path = run_env.get(path_key)
+        if current_path:
+            run_env[path_key] = path_separator.join((prepend_path, current_path))
+        else:
+            run_env[path_key] = prepend_path
 
     if "NOTIFY_SOCKET" not in env:
         run_env.pop("NOTIFY_SOCKET", None)

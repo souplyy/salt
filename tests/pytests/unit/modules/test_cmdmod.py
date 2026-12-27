@@ -198,6 +198,53 @@ def test_run_windows_preserves_cmd_string_quoting():
         mock_shlex.assert_not_called()
 
 
+def test_run_windows_prepend_path_uses_platform_key_and_separator():
+    """
+    Windows environments commonly use ``Path`` rather than ``PATH`` and require
+    semicolon separators. Regression test for #57672.
+    """
+    captured = {}
+
+    def timed_proc(cmd, **kwargs):
+        captured.update(kwargs)
+        return MockTimedProc(stdout=b"", stderr=b"")
+
+    with patch.dict(os.environ, {"Path": r"C:\Windows"}, clear=True), patch(
+        "salt.utils.platform.is_windows", MagicMock(return_value=True)
+    ), patch(
+        "salt.utils.path.which",
+        MagicMock(return_value="C:\\Windows\\system32\\cmd.exe"),
+    ), patch(
+        "salt.utils.timed_subprocess.TimedProc", timed_proc
+    ):
+        cmdmod._run(
+            "echo foo",
+            cwd="/",
+            shell="C:\\Windows\\system32\\cmd.exe",
+            python_shell=False,
+            prepend_path=r"C:\tools",
+            windows_codepage=None,
+        )
+
+    assert captured["env"]["Path"] == r"C:\tools;C:\Windows"
+    assert "PATH" not in captured["env"]
+
+
+def test_run_posix_prepend_path():
+    captured = {}
+
+    def timed_proc(cmd, **kwargs):
+        captured.update(kwargs)
+        return MockTimedProc(stdout=b"", stderr=b"")
+
+    with patch.dict(os.environ, {"PATH": "/bin"}, clear=True), patch(
+        "salt.utils.platform.is_windows", MagicMock(return_value=False)
+    ), patch("salt.utils.timed_subprocess.TimedProc", timed_proc):
+        cmdmod._run("echo foo", cwd="/", prepend_path="/opt/bin")
+
+    assert captured["env"]["PATH"] == "/opt/bin:/bin"
+
+
 @pytest.mark.skip_unless_on_windows
 def test_run_windows_cmd_runas_passes_compound_to_cmd():
     """
