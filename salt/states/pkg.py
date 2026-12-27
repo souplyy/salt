@@ -1993,7 +1993,7 @@ def installed(
             else:
                 installable_versions = _get_installable_versions(targets)
             changes.update(installable_versions)
-            summary = ", ".join(targets)
+            summary = ", ".join(_get_desired_pkg(x, targets) for x in targets)
             comment.append(
                 f"The following packages would be installed/updated: {summary}"
             )

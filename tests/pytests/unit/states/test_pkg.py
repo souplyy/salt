@@ -612,6 +612,28 @@ def test_installed_with_changes_test_true(list_pkgs):
             assert ret["changes"] == expected
 
 
+def test_installed_test_true_includes_requested_version_in_comment(list_pkgs):
+    """
+    pkg.installed test output must retain the requested version specification.
+    Regression test for #66848.
+    """
+    list_pkgs = MagicMock(return_value=list_pkgs)
+    list_repo_pkgs = MagicMock(return_value={"dummy": ["1.2.3-1"]})
+
+    with patch.dict(
+        pkg.__salt__,
+        {
+            "pkg.latest_version": MagicMock(return_value={}),
+            "pkg.list_pkgs": list_pkgs,
+            "pkg.list_repo_pkgs": list_repo_pkgs,
+        },
+    ), patch.dict(pkg.__opts__, {"test": True}):
+        ret = pkg.installed("dummy", version="1.2.*")
+
+    assert ret["result"] is None
+    assert "dummy=1.2.*" in ret["comment"]
+
+
 def test_installed_with_sources(list_pkgs, tmp_path):
     """
     Test pkg.installed with passing `sources`
