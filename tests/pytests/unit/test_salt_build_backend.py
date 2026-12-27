@@ -148,9 +148,17 @@ def test_get_entry_points(salt_build_backend):
         assert any("salt-call =" in s for s in entry_points["console_scripts"])
 
 
-def test_get_scripts(salt_build_backend):
+def test_get_scripts_filters_entry_point_collisions(salt_build_backend):
+    with patch("salt_build_backend.PROJECT_ROOT", "."), patch(
+        "os.path.exists", return_value=False
+    ):
+        scripts = salt_build_backend.get_scripts()
+        assert scripts == []
+
+
+def test_get_scripts_preserves_scripts_without_entry_points(salt_build_backend):
     with patch("salt_build_backend.PROJECT_ROOT", "."), patch(
         "os.path.exists", return_value=True
     ):
         scripts = salt_build_backend.get_scripts()
-        assert "scripts/salt-call" in scripts
+        assert scripts == ["scripts/spm"]

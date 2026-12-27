@@ -228,6 +228,24 @@ def get_entry_points(dist=None):
     return entrypoints
 
 
+def _filter_entry_point_script_collisions(scripts, dist=None):
+    """
+    Remove distutils scripts which collide with generated console scripts.
+
+    Wheels install both kinds of executable into the same bin directory, and
+    strict installers reject the duplicate destination paths.
+    """
+    entry_points = get_entry_points(dist).get("console_scripts", [])
+    entry_point_names = {
+        entry_point.split("=", 1)[0].strip() for entry_point in entry_points
+    }
+    return [
+        script
+        for script in scripts
+        if os.path.basename(script) not in entry_point_names
+    ]
+
+
 def get_scripts(dist=None):
     is_windows = sys.platform.startswith("win")
     scripts = ["scripts/salt-call"]
@@ -243,13 +261,13 @@ def get_scripts(dist=None):
     if ssh_packaging:
         scripts.append("scripts/salt-ssh")
         if is_windows and not os.environ.get("SALT_BUILD_ALL_BINS"):
-            return scripts
+            return _filter_entry_point_script_collisions(scripts, dist)
         scripts.extend(["scripts/salt-cloud", "scripts/spm"])
-        return scripts
+        return _filter_entry_point_script_collisions(scripts, dist)
 
     if is_windows and not os.environ.get("SALT_BUILD_ALL_BINS"):
         scripts.extend(["scripts/salt-cp", "scripts/salt-minion"])
-        return scripts
+        return _filter_entry_point_script_collisions(scripts, dist)
 
     # *nix or SALT_BUILD_ALL_BINS, so, we need all scripts
     scripts.extend(
@@ -268,4 +286,4 @@ def get_scripts(dist=None):
             "scripts/spm",
         ]
     )
-    return scripts
+    return _filter_entry_point_script_collisions(scripts, dist)
