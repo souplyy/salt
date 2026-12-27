@@ -250,7 +250,9 @@ def profile(name, profile, onlyif=None, unless=None, opts=None, **kwargs):
         ret["comment"] = f"Instance {name} needs to be created"
         return ret
 
-    info = __salt__["cloud.profile"](profile, name, vm_overrides=kwargs, opts=opts)
+    info = __salt__["cloud.profile"](
+        profile, name, vm_overrides={name: kwargs} if kwargs else None, opts=opts
+    )
 
     # get either {Error: ''} or {namestring: {Error: ''}}
     # which is what we can get from providers returns

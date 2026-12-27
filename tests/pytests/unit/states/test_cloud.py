@@ -170,6 +170,32 @@ def test_profile():
             assert cloud.profile(name, profile) == ret
 
 
+def test_profile_passes_overrides_for_the_instance_name():
+    """
+    Profile overrides from the state apply to the single instance being
+    created. Regression test for #66425.
+    """
+    name = "mycloud"
+    profile = "myprofile"
+    overrides = {"ssh_host": "192.0.2.10", "minion": {"master": "192.0.2.1"}}
+    cloud_profile = MagicMock(return_value={})
+    cloud_action = MagicMock(return_value={"Not Actioned": True})
+
+    with patch.dict(
+        cloud.__salt__,
+        {
+            "cmd.retcode": MagicMock(return_value=True),
+            "cloud.profile": cloud_profile,
+            "cloud.action": cloud_action,
+        },
+    ), patch.dict(cloud.__opts__, {"test": False}):
+        cloud.profile(name, profile, **overrides)
+
+    cloud_profile.assert_called_once_with(
+        profile, name, vm_overrides={name: overrides}, opts=None
+    )
+
+
 def test_volume_present():
     """
     Test to check that a block volume exists.
