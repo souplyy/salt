@@ -17,11 +17,10 @@ try:
     from pyroute2 import NDB
     from pyroute2.ndb.compat import ipdb_interfaces_view
 
-    IP = NDB()
     HAS_PYROUTE2 = True
     HAS_NDB = True
 except ImportError:
-    IP = None
+    NDB = None
     HAS_NDB = False
     HAS_PYROUTE2 = False
 
@@ -29,11 +28,11 @@ except ImportError:
 try:
     from pyroute2 import IPDB
 
-    if IP is None:
-        IP = IPDB()
-        HAS_PYROUTE2 = True
+    HAS_PYROUTE2 = True
 except ImportError:
-    IP = None
+    IPDB = None
+
+IP = None
 
 
 log = logging.getLogger(__name__)
@@ -85,6 +84,32 @@ def __virtual__():
     err_msg = "pyroute2 library is missing"
     log.error("Unable to load %s beacon: %s", __virtualname__, err_msg)
     return False, err_msg
+
+
+def _get_ip():
+    """
+    Return the process-wide pyroute2 handle, creating it on first use.
+
+    The loader re-executes beacon modules during refreshes, so constructing
+    this handle at import time leaks a netlink receiver thread for every
+    refresh.  Keep one handle per beacon loader and release it from
+    :func:`close` when the beacon is refreshed or disabled.
+    """
+    global IP
+    if IP is not None:
+        return IP
+
+    context = globals().setdefault("__context__", {})
+    key = "network_settings.ip"
+    if key not in context:
+        if HAS_NDB:
+            context[key] = NDB()
+        elif IPDB is not None:
+            context[key] = IPDB()
+        else:
+            return None
+    IP = context[key]
+    return IP
 
 
 def validate(config):
@@ -187,7 +212,8 @@ def beacon(config):
 
     coalesce = False
 
-    _stats = _copy_interfaces_info(ipdb_interfaces_view(IP) if HAS_NDB else IP.by_name)
+    ip = _get_ip()
+    _stats = _copy_interfaces_info(ipdb_interfaces_view(ip) if HAS_NDB else ip.by_name)
 
     if not LAST_STATS:
         LAST_STATS = _stats
@@ -256,3 +282,22 @@ def beacon(config):
         ret.append({"tag": "result", "changes": changes})
 
     return ret
+
+
+def close(config):
+    """
+    Close and discard the cached pyroute2 handle.
+    """
+    global IP
+    context = globals().setdefault("__context__", {})
+    ip = context.pop("network_settings.ip", None)
+    IP = None
+    if ip is None:
+        return
+    close = getattr(ip, "close", None)
+    if close is not None:
+        close()
+    else:
+        release = getattr(ip, "release", None)
+        if release is not None:
+            release()

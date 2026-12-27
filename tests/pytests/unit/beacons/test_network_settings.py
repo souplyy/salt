@@ -59,6 +59,44 @@ def test_empty_config():
     assert ret == (True, "Valid beacon configuration")
 
 
+def test_pyroute2_handle_is_cached_in_context():
+    """
+    The pyroute2 handle should be created on first use and reused instead of
+    being recreated whenever the beacon module is reloaded. Regression test
+    for #70036.
+    """
+    handle = MagicMock()
+    ndb_factory = MagicMock(return_value=handle)
+    network_settings.__context__.pop("network_settings.ip", None)
+    with patch.object(network_settings, "IP", None), patch.object(
+        network_settings, "NDB", ndb_factory
+    ), patch.object(network_settings, "HAS_NDB", True):
+        assert network_settings._get_ip() is handle
+        assert network_settings._get_ip() is handle
+
+    ndb_factory.assert_called_once_with()
+    network_settings.__context__.pop("network_settings.ip", None)
+
+
+def test_close_releases_cached_pyroute2_handle():
+    """
+    Refreshing or disabling the beacon should release the cached netlink
+    handle. Regression test for #70036.
+    """
+    handle = MagicMock()
+    ndb_factory = MagicMock(return_value=handle)
+    network_settings.__context__.pop("network_settings.ip", None)
+    with patch.object(network_settings, "IP", None), patch.object(
+        network_settings, "NDB", ndb_factory
+    ), patch.object(network_settings, "HAS_NDB", True):
+        assert network_settings._get_ip() is handle
+        network_settings.close([])
+
+        handle.close.assert_called_once_with()
+        assert "network_settings.ip" not in network_settings.__context__
+        assert network_settings.IP is None
+
+
 def test_interface():
     config = [{"interfaces": {"enp14s0u1u2": {"promiscuity": None}}}]
     LAST_STATS = network_settings._copy_interfaces_info(
