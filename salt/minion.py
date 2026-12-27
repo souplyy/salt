@@ -5773,6 +5773,7 @@ class Minion(MinionBase):
                         schedule = {
                             "function": "status.master",
                             "seconds": self.opts["master_alive_interval"],
+                            "run_on_start": False,
                             "jid_include": True,
                             "maxrunning": 1,
                             "return_job": False,
@@ -5825,6 +5826,7 @@ class Minion(MinionBase):
                     schedule = {
                         "function": "status.master",
                         "seconds": self.opts["master_alive_interval"],
+                        "run_on_start": False,
                         "jid_include": True,
                         "maxrunning": 1,
                         "return_job": False,

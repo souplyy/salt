@@ -5248,6 +5248,7 @@ async def test_master_reconnect_respects_master_alive_interval(
         assert len(calls) == 1
         assert calls[0].kwargs["name"] == "__master_alive_master1"
         assert calls[0].kwargs["schedule"]["seconds"] == master_alive_interval
+        assert calls[0].kwargs["schedule"]["run_on_start"] is False
     else:
         assert not calls
 
@@ -5295,6 +5296,7 @@ async def test_master_failover_reinit_respects_master_alive_interval(
         assert len(calls) == 1
         assert calls[0].kwargs["name"] == "__master_alive_master2"
         assert calls[0].kwargs["schedule"]["seconds"] == master_alive_interval
+        assert calls[0].kwargs["schedule"]["run_on_start"] is False
     else:
         assert not calls
 
