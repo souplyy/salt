@@ -56,8 +56,29 @@ async def test_presence_identifies_authenticated_deltaproxy(verified, deltaproxy
     assert subscriber.deltaproxy is (verified and deltaproxy is True)
     if verified:
         channel._add_client_present.assert_called_once_with(subscriber)
+        subscriber.close.assert_not_called()
     else:
         channel._add_client_present.assert_not_called()
+        subscriber.close.assert_called_once_with()
+
+
+async def test_presence_closes_subscriber_when_identity_cannot_be_decoded():
+    """
+    A subscriber whose encrypted identity cannot be decoded must reconnect
+    rather than remain connected without receiving targeted publications.
+    Regression test for #71182.
+    """
+    channel = MagicMock(spec=server.PubServerChannel)
+    channel.opts = {}
+    subscriber = MagicMock(id_=None, deltaproxy=False)
+    with patch("salt.channel.server._get_crypticle") as crypticle:
+        crypticle.return_value.loads.side_effect = ValueError("bad message")
+        await server.PubServerChannel.presence_callback(
+            channel, subscriber, {"enc": "aes", "load": b"encrypted"}
+        )
+
+    subscriber.close.assert_called_once_with()
+    channel._add_client_present.assert_not_called()
 
 
 @pytest.mark.parametrize("linesep", ["\r\n", "\r", "\n"])
