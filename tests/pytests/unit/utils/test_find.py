@@ -107,6 +107,30 @@ def test_find_yields_the_paths_that_match(tmp_path):
     assert found == sorted([str(tmp_path / "a.txt"), str(sub / "c.txt")])
 
 
+def test_find_reports_existing_symlink_as_symlink(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("")
+    link = tmp_path / "link"
+    link.symlink_to(target)
+
+    found = list(
+        salt.utils.find.find(str(tmp_path), {"name": "link", "print": "path,type"})
+    )
+
+    assert found == [[str(link), "l"]]
+
+
+def test_find_type_matches_existing_symlink(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("")
+    link = tmp_path / "link"
+    link.symlink_to(target)
+
+    found = list(salt.utils.find.find(str(tmp_path), {"type": "l"}))
+
+    assert found == [str(link)]
+
+
 def test_find_is_a_generator(tmp_path):
     found = salt.utils.find.find(str(tmp_path), {})
     assert iter(found) is found

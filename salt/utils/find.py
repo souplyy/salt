@@ -680,10 +680,7 @@ class Finder:
         match = True
         for criterion in self.criteria:
             if fstat is None and criterion.requires() & _REQUIRES_STAT:
-                try:
-                    fstat = os.stat(fullpath)
-                except OSError:
-                    fstat = os.lstat(fullpath)
+                fstat = os.lstat(fullpath)
             if not criterion.match(dirpath, name, fstat):
                 match = False
                 break
@@ -692,10 +689,7 @@ class Finder:
     def _perform_actions(self, fullpath, fstat=None):
         for action in self.actions:
             if fstat is None and action.requires() & _REQUIRES_STAT:
-                try:
-                    fstat = os.stat(fullpath)
-                except OSError:
-                    fstat = os.lstat(fullpath)
+                fstat = os.lstat(fullpath)
             result = action.execute(fullpath, fstat, test=self.test)
             if result is not None:
                 yield result
