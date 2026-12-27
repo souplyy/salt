@@ -233,3 +233,36 @@ def test_query_returns_the_error_when_all_retries_are_used():
         )
     assert get.call_count == aws.AWS_MAX_RETRIES
     assert "error" in ret
+
+
+def test_assumed_creds_cache_expiration_uses_epoch_time():
+    """
+    AssumeRole cache entries store epoch seconds, so their age must not depend
+    on the host timezone. Regression test for #70999.
+    """
+    expired = {
+        "expired": {
+            "Expiration": time.time() - 60,
+        }
+    }
+    old_tz = os.environ.get("TZ")
+    os.environ["TZ"] = "Etc/GMT-9"
+    time.tzset()
+    try:
+        with patch.dict(aws.__AssumeCache__, expired):
+            # The cache scan runs before any AssumeRole request. A cached valid
+            # role is used here only to avoid the network request.
+            aws.__AssumeCache__["valid"] = {
+                "Expiration": time.time() + 3600,
+                "AccessKeyId": "access",
+                "SecretAccessKey": "secret",
+                "SessionToken": "token",
+            }
+            assert aws.assumed_creds({}, "valid") == ("access", "secret", "token")
+            assert "expired" not in aws.__AssumeCache__
+    finally:
+        if old_tz is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = old_tz
+        time.tzset()
