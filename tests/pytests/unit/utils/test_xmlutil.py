@@ -1,3 +1,4 @@
+import warnings
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -26,6 +27,18 @@ def xml_doc():
         </domain>
     """
     )
+
+
+def test_to_dict_does_not_use_element_truthiness():
+    """
+    Element truth-value tests are deprecated because they test child count.
+    Regression test for #69903.
+    """
+    node = ET.fromstring("<parent><child>data</child><empty /></parent>")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert xml.to_dict(node) == {"child": "data", "empty": None}
+        assert xml.to_dict(node, attr=True) == {"child": "data", "empty": None}
 
 
 def test_change_xml_text(xml_doc):
