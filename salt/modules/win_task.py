@@ -1937,6 +1937,20 @@ def _clear_actions(name, location="\\"):
         )
 
 
+def _next_trigger_id(triggers, trigger_name):
+    """
+    Return the first unused trigger ID for the trigger type.
+    """
+    existing_ids = set()
+    for index in range(1, triggers.Count + 1):
+        existing_ids.add(getattr(triggers.Item(index), "Id", ""))
+
+    index = 1
+    while f"{trigger_name}_ID{index}" in existing_ids:
+        index += 1
+    return f"{trigger_name}_ID{index}"
+
+
 def add_trigger(
     name=None,
     location="\\",
@@ -2470,22 +2484,22 @@ def add_trigger(
         if trigger_types[trigger_type] == TASK_TRIGGER_EVENT:
             # Check for required kwargs
             if kwargs.get("subscription", False):
-                trigger.Id = "Event_ID1"
+                trigger.Id = _next_trigger_id(task_definition.Triggers, "Event")
                 trigger.Subscription = kwargs.get("subscription")
             else:
                 return 'Required parameter "subscription" not passed'
 
         elif trigger_types[trigger_type] == TASK_TRIGGER_TIME:
-            trigger.Id = "Once_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "Once")
 
         # Daily Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_DAILY:
-            trigger.Id = "Daily_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "Daily")
             trigger.DaysInterval = kwargs.get("days_interval", 1)
 
         # Weekly Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_WEEKLY:
-            trigger.Id = "Weekly_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "Weekly")
             trigger.WeeksInterval = kwargs.get("weeks_interval", 1)
             if kwargs.get("days_of_week", False):
                 bits_days = 0
@@ -2497,7 +2511,7 @@ def add_trigger(
 
         # Monthly Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_MONTHLY:
-            trigger.Id = "Monthly_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "Monthly")
             if kwargs.get("months_of_year", False):
                 bits_months = 0
                 for month in kwargs.get("months_of_year"):
@@ -2523,7 +2537,7 @@ def add_trigger(
 
         # Monthly Day Of Week Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_MONTHLYDOW:
-            trigger.Id = "Monthly_DOW_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "Monthly_DOW")
             if kwargs.get("months_of_year", False):
                 bits_months = 0
                 for month in kwargs.get("months_of_year"):
@@ -2557,23 +2571,25 @@ def add_trigger(
 
         # On Idle Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_IDLE:
-            trigger.Id = "OnIdle_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "OnIdle")
 
         # On Task Creation Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_REGISTRATION:
-            trigger.Id = "OnTaskCreation_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "OnTaskCreation")
 
         # On Boot Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_BOOT:
-            trigger.Id = "OnBoot_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "OnBoot")
 
         # On Logon Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_LOGON:
-            trigger.Id = "OnLogon_ID1"
+            trigger.Id = _next_trigger_id(task_definition.Triggers, "OnLogon")
 
         # On Session State Change Trigger Parameters
         elif trigger_types[trigger_type] == TASK_TRIGGER_SESSION_STATE_CHANGE:
-            trigger.Id = "OnSessionStateChange_ID1"
+            trigger.Id = _next_trigger_id(
+                task_definition.Triggers, "OnSessionStateChange"
+            )
             if kwargs.get("session_user_name", False):
                 trigger.UserId = kwargs.get("session_user_name")
             if kwargs.get("state_change", False):
