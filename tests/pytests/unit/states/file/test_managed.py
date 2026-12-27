@@ -451,3 +451,32 @@ def test_file_managed_tmp_dir_system_temp(tmp_path):
     ):
         filestate.managed(str(tmp_file), contents="wollo herld", check_cmd="true")
         mock_mkstemp.assert_called_with(suffix="", dir=None)
+
+
+def test_managed_local_source_hash_does_not_warn(caplog):
+    source_hash = f"sha256={'a' * 64}"
+    state_ret = {
+        "changes": {},
+        "comment": "",
+        "name": "/tmp/managed-local-source",
+        "result": True,
+    }
+    with patch("salt.states.file._load_accumulators", MagicMock(return_value=([], []))):
+        with patch.dict(
+            filestate.__salt__,
+            {
+                "file.source_list": MagicMock(
+                    return_value=("/tmp/local-source", source_hash)
+                ),
+                "file.get_managed": MagicMock(return_value=("", {}, "")),
+                "file.manage_file": MagicMock(return_value=state_ret),
+            },
+        ):
+            with caplog.at_level(logging.WARNING, logger="salt.states.file"):
+                filestate.managed(
+                    "/tmp/managed-local-source",
+                    source="/tmp/local-source",
+                    source_hash=source_hash,
+                )
+
+    assert "source_hash is only used" not in caplog.text

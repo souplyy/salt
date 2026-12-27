@@ -2720,7 +2720,7 @@ def managed(
                     - source: https://launchpad.net/tomdroid/beta/0.7.3/+download/tomdroid-src-0.7.3.tar.gz
                     - source_hash: md5=79eef25f9b0b2c642c62b7f737d4f53f
 
-            source_hash is ignored if the file hosted is not on a HTTP, HTTPS or FTP server.
+            Current versions verify the hash for both remote and local file sources.
 
         Known issues:
             If the remote server URL has the hash file as an apparent
@@ -3389,9 +3389,6 @@ def managed(
             "Only one of 'contents', 'contents_pillar', and "
             "'contents_grains' is permitted",
         )
-
-    if source is not None and not _http_ftp_check(source) and source_hash:
-        log.warning("source_hash is only used with 'http', 'https' or 'ftp'")
 
     # If no source is specified, set replace to False, as there is nothing
     # with which to replace the file.
