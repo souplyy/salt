@@ -119,9 +119,12 @@ def test_save():
         "result": True,
     }
     with patch("salt.utils.files.fopen", mock_open(read_data="")) as fopen_mock:
-        with patch.object(beacons, "list_", MagicMock(return_value=_beacons_data)):
+        with patch.object(
+            beacons, "list_", MagicMock(return_value=_beacons_data)
+        ) as list_mock:
             ret = beacons.save()
             assert ret == _expected
+            list_mock.assert_called_once_with(return_yaml=False, include_pillar=True)
 
             _call = call(
                 "beacons:\n  ps:\n  - processes:\n      apache2: stopped\n      salt-master: stopped\n"

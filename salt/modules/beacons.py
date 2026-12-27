@@ -437,7 +437,7 @@ def save(**kwargs):
 
     ret = {"comment": [], "result": True}
 
-    beacons = list_(return_yaml=False, include_pillar=False, **kwargs)
+    beacons = list_(return_yaml=False, include_pillar=True, **kwargs)
 
     # move this file into an configurable opt
     sfn = os.path.join(
