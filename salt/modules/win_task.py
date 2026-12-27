@@ -286,6 +286,21 @@ def _lookup_first(dictionary, key):
         return value
 
 
+def _get_user_logon_type(user_name, password):
+    """
+    Return the task logon type and password for a non-system user.
+
+    Group managed service accounts and computer accounts end in ``$``. Their
+    passwords are managed by Active Directory, so Task Scheduler uses the
+    password logon type without a password value.
+    """
+    if user_name.endswith("$"):
+        return TASK_LOGON_PASSWORD, None
+    if password:
+        return TASK_LOGON_PASSWORD, password
+    return TASK_LOGON_INTERACTIVE_TOKEN, None
+
+
 def _save_task_definition(
     name, task_folder, task_definition, user_name, password, logon_type
 ):
@@ -705,10 +720,7 @@ def create_task_from_xml(
                 user_name = "SYSTEM"
                 password = None
             else:
-                if password:
-                    logon_type = TASK_LOGON_PASSWORD
-                else:
-                    logon_type = TASK_LOGON_INTERACTIVE_TOKEN
+                logon_type, password = _get_user_logon_type(user_name, password)
         else:
             password = None
             logon_type = TASK_LOGON_NONE
@@ -1125,10 +1137,7 @@ def edit_task(
                 password = None
             else:
                 task_definition.Principal.Id = user_name
-                if password:
-                    logon_type = TASK_LOGON_PASSWORD
-                else:
-                    logon_type = TASK_LOGON_INTERACTIVE_TOKEN
+                logon_type, password = _get_user_logon_type(user_name, password)
 
             task_definition.Principal.UserID = user_name
             task_definition.Principal.DisplayName = user_name
