@@ -314,6 +314,28 @@ def test_find_libcrypto_darwin_bigsur_packaged():
                 lib_path = _find_libcrypto()
 
 
+def test_find_libcrypto_darwin_homebrew_prefix_lib():
+    """
+    Homebrew installations can expose libcrypto directly under the prefix's
+    lib directory. Regression test for #66207.
+    """
+    expected = "/test/homebrew/prefix/lib/libcrypto.dylib"
+
+    def test_glob(pattern):
+        if fnmatch.fnmatch(expected, pattern):
+            return [expected]
+        return []
+
+    with patch.object(salt.utils.platform, "is_darwin", lambda: True), patch.object(
+        platform, "mac_ver", lambda: ("14.0.0", (), "")
+    ), patch.object(sys, "platform", "macosx"), patch.dict(
+        os.environ, {"HOMEBREW_PREFIX": "/test/homebrew/prefix"}
+    ), patch.object(
+        glob, "glob", test_glob
+    ):
+        assert _find_libcrypto() == expected
+
+
 def test_find_libcrypto_unsupported():
     """
     Ensure that _find_libcrypto works correctly on an unsupported host OS.
