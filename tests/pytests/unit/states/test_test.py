@@ -425,6 +425,18 @@ def test_mod_watch():
     assert test.mod_watch("salt") == ret
 
 
+def test_check_pillar_reads_unmasked_value_types():
+    """
+    Masked pillar values must not hide their real types from check_pillar.
+    Regression test for #70364.
+    """
+    pillar_mock = MagicMock(return_value=42)
+    with patch.dict(test.__salt__, {"pillar.get": pillar_mock}):
+        assert test.check_pillar("salt", integer="foo")["result"] is True
+
+    pillar_mock.assert_called_with("foo", None, unmask=True)
+
+
 def test_check_pillar_present():
     """
     Test to ensure the check_pillar function works properly with the 'present'
