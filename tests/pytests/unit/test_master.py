@@ -613,6 +613,69 @@ def test_prep_pub_start_event_value_is_normalized_to_true(clear_funcs):
         )
 
 
+def test_prep_pub_does_not_save_master_cache_when_job_cache_disabled(clear_funcs):
+    """
+    job_cache=False still creates the JID directory for collision avoidance,
+    but must not write the job load or minion list into the local cache.
+    Regression test for #66565.
+    """
+    _stub_clear_funcs_side_effects(clear_funcs)
+    clear_funcs.opts["job_cache"] = False
+    clear_funcs.opts["ext_job_cache"] = "pgjsonb"
+    clear_load = _base_clear_load()
+    clear_load["kwargs"] = {}
+
+    external_key = f"{clear_funcs.opts['ext_job_cache']}.save_load"
+    local_key = f"{clear_funcs.opts['master_job_cache']}.save_load"
+    external_save = MagicMock()
+    local_save = MagicMock()
+
+    def external_save_load(jid, load, minions=None):
+        external_save(jid, load, minions=minions)
+
+    clear_funcs.mminion.returners = {
+        external_key: external_save_load,
+        local_key: local_save,
+    }
+
+    clear_funcs._prep_pub(
+        minions=["minion-a"],
+        jid="20260429000000000008",
+        clear_load=clear_load,
+        extra={},
+        missing=[],
+    )
+
+    external_save.assert_called_once_with(
+        clear_load["jid"], clear_load, minions=["minion-a"]
+    )
+    local_save.assert_not_called()
+
+
+def test_prep_pub_saves_master_cache_when_job_cache_enabled(clear_funcs):
+    _stub_clear_funcs_side_effects(clear_funcs)
+    clear_funcs.opts["job_cache"] = True
+    clear_funcs.opts["ext_job_cache"] = ""
+    clear_load = _base_clear_load()
+    clear_load["kwargs"] = {}
+
+    local_key = f"{clear_funcs.opts['master_job_cache']}.save_load"
+    local_save = MagicMock()
+    clear_funcs.mminion.returners = {local_key: local_save}
+
+    clear_funcs._prep_pub(
+        minions=["minion-a"],
+        jid="20260429000000000009",
+        clear_load=clear_load,
+        extra={},
+        missing=[],
+    )
+
+    local_save.assert_called_once_with(
+        clear_load["jid"], clear_load, minions=["minion-a"]
+    )
+
+
 @pytest.mark.slow_test
 def test_runner_token_not_authenticated(clear_funcs):
     """

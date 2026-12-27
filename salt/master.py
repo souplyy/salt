@@ -6481,18 +6481,22 @@ class ClearFuncs(TransportMethods):
                         "The specified returner threw a stack trace:\n", exc_info=True
                     )
 
-        # always write out to the master job caches
-        try:
-            fstr = "{}.save_load".format(self.opts["master_job_cache"])
-            self.mminion.returners[fstr](clear_load["jid"], clear_load, minions=minions)
-        except KeyError:
-            log.critical(
-                "The specified returner used for the master job cache "
-                '"%s" does not have a save_load function!',
-                self.opts["master_job_cache"],
-            )
-        except Exception:  # pylint: disable=broad-except
-            log.critical("The specified returner threw a stack trace:\n", exc_info=True)
+        if self.opts["job_cache"]:
+            try:
+                fstr = "{}.save_load".format(self.opts["master_job_cache"])
+                self.mminion.returners[fstr](
+                    clear_load["jid"], clear_load, minions=minions
+                )
+            except KeyError:
+                log.critical(
+                    "The specified returner used for the master job cache "
+                    '"%s" does not have a save_load function!',
+                    self.opts["master_job_cache"],
+                )
+            except Exception:  # pylint: disable=broad-except
+                log.critical(
+                    "The specified returner threw a stack trace:\n", exc_info=True
+                )
         # Set up the payload
         payload = {"enc": "aes"}
         # Altering the contents of the publish load is serious!! Changes here
