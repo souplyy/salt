@@ -27,7 +27,21 @@ def shell():
         env_var = "SHELL"
         default = "/bin/sh"
 
-    return {"shell": os.environ.get(env_var, default)}
+    shell = os.environ.get(env_var, default)
+    if not salt.utils.platform.is_windows() and shell in (
+        "",
+        "/bin/false",
+        "/sbin/nologin",
+        "/usr/sbin/nologin",
+    ):
+        log.warning(
+            "Ignoring unusable shell %r from the environment and using %s instead",
+            shell,
+            default,
+        )
+        shell = default
+
+    return {"shell": shell}
 
 
 def config():

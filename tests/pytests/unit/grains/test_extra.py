@@ -28,3 +28,24 @@ def test_static_grains_file_conflicting_keys(tmp_path):
     ), patch("salt.grains.extra.__opts__", {"conf_file": str(tmp_path / "minion")}):
         static_grains = extra.config()
         assert "no_conflict_here" in static_grains
+
+
+@pytest.mark.parametrize(
+    "shell", ["", "/bin/false", "/sbin/nologin", "/usr/sbin/nologin"]
+)
+def test_shell_grain_ignores_non_shells(shell):
+    """
+    A service account's nologin shell is not a usable command interpreter and
+    must not become the default shell grain. Regression test for #70440.
+    """
+    with patch.dict("os.environ", {"SHELL": shell}, clear=True), patch(
+        "salt.utils.platform.is_windows", MagicMock(return_value=False)
+    ):
+        assert extra.shell() == {"shell": "/bin/sh"}
+
+
+def test_shell_grain_preserves_usable_shell():
+    with patch.dict("os.environ", {"SHELL": "/bin/zsh"}, clear=True), patch(
+        "salt.utils.platform.is_windows", MagicMock(return_value=False)
+    ):
+        assert extra.shell() == {"shell": "/bin/zsh"}
