@@ -8,6 +8,7 @@ import ftplib  # nosec
 import http.server
 import logging
 import os
+import posixpath
 import shutil
 import string
 import time
@@ -951,7 +952,8 @@ class Client:
             cachedir = os.path.join(self.opts["cachedir"], cachedir)
 
         if url_data.query:
-            file_name = "-".join([url_data.path, url_data.query])
+            path_root, path_ext = posixpath.splitext(url_data.path)
+            file_name = f"{path_root}-{url_data.query}{path_ext}"
         else:
             file_name = url_data.path
 

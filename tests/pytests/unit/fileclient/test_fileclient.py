@@ -261,6 +261,14 @@ def test_extrn_path_with_long_filename(client_opts):
     assert len(oversized_file_with_query_params) < 256
 
 
+def test_extrn_path_preserves_extension_with_query(client_opts):
+    ret = fileclient.Client(client_opts)._extrn_path(
+        "https://example.com/packages/some-deb-file.deb?private_token=abcd", "base"
+    )
+
+    assert ret.endswith("some-deb-file-private_token=abcd.deb")
+
+
 def test_file_list_emptydirs(file_client):
     """
     Ensure that the fileclient class won't allow a direct call to file_list_emptydirs()
