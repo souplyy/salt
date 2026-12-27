@@ -216,6 +216,8 @@ def wait_for_successful_query(name, wait_for=300, **kwargs):
             ret = query(name, **kwargs)
             if ret["result"]:
                 return ret
+            if __opts__.get("test") is True:
+                return ret
         except Exception:  # pylint: disable=broad-except
             exception_type, caught_exception, stacktrace = sys.exc_info()
 

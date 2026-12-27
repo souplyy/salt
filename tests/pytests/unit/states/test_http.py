@@ -389,6 +389,22 @@ def test_query_liststatustype():
             )
 
 
+def test_wait_for_test_mode_does_not_wait():
+    """
+    Test mode performs one query rather than waiting for the full timeout.
+    """
+    query_mock = MagicMock(return_value={"result": False})
+
+    with patch.dict(http.__opts__, {"test": True}), patch.object(
+        http, "query", query_mock
+    ), patch("time.sleep", MagicMock()) as sleep_mock:
+        assert http.wait_for_successful_query(
+            "url", wait_for=300, request_interval=5, status=200
+        ) == {"result": False}
+        query_mock.assert_called_once_with("url", request_interval=5, status=200)
+        sleep_mock.assert_not_called()
+
+
 def test_wait_for_with_interval():
     """
     Test for wait_for_successful_query waits for request_interval
