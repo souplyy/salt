@@ -7,6 +7,7 @@ import types
 import pytest
 
 import salt.modules.saltutil as saltutil
+import salt.utils.context
 from salt.client import LocalClient
 from salt.exceptions import CommandExecutionError, SaltInvocationError
 from tests.support.mock import MagicMock, create_autospec, patch
@@ -95,6 +96,38 @@ def test_exec_kwargs():
         **{"subset": s.subset, "batch": s.batch},
     )
     client.cmd_batch.assert_called_with(batch=s.batch, **_cmd_expected_kwargs)
+
+
+def test_get_top_file_envs_accepts_pillar_dict_wrapper():
+    """
+    Minion-injected pillar data can be a NamespacedDictWrapper rather than a
+    loader context with a value() method. Regression test for #60481.
+    """
+    wrapper = salt.utils.context.NamespacedDictWrapper(
+        {"pillar": {"test": True}}, "pillar"
+    )
+    highstates = []
+
+    class FakeHighState:
+        def __init__(self, opts, initial_pillar=None):
+            self.initial_pillar = initial_pillar
+            highstates.append(self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get_top(self):
+            return {}
+
+    with patch.object(saltutil, "__pillar__", wrapper, create=True), patch.object(
+        saltutil, "__context__", {}, create=True
+    ), patch("salt.modules.saltutil.salt.state.HighState", FakeHighState):
+        assert saltutil._get_top_file_envs() == "base"
+
+    assert highstates[0].initial_pillar is wrapper
 
 
 def test_refresh_grains_default_clean_pillar_cache():

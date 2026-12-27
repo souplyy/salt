@@ -88,7 +88,11 @@ def _get_top_file_envs():
     try:
         return __context__[TOP_ENVS_CKEY]
     except KeyError:
-        with salt.state.HighState(__opts__, initial_pillar=__pillar__.value()) as st_:
+        if hasattr(__pillar__, "value"):
+            initial_pillar = __pillar__.value()
+        else:
+            initial_pillar = __pillar__
+        with salt.state.HighState(__opts__, initial_pillar=initial_pillar) as st_:
             try:
                 top = st_.get_top()
                 if top:
