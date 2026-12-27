@@ -1224,6 +1224,60 @@ def test_verify_high_too_many_functions_declared_error_message(
         assert any(err_msg in x for x in res)
 
 
+@pytest.mark.parametrize("verifier", (salt.state.State, salt.state.Compiler))
+def test_verify_high_names_entry_trailing_colon_error_message(minion_opts, verifier):
+    """
+    A names entry with a trailing colon is reported as malformed state data.
+    """
+    high = {
+        "Test Breakage": {
+            "cmd": ["run", {"names": [{"echo something": None}]}],
+            "__sls__": "sls",
+        }
+    }
+
+    with patch("salt.state.State._gather_pillar"):
+        if verifier is salt.state.Compiler:
+            state_obj = verifier(minion_opts, [])
+        else:
+            state_obj = verifier(minion_opts)
+        res = state_obj.verify_high(high)
+
+    assert isinstance(res, list)
+    assert any(
+        "The 'names' entry 'echo something' in state 'Test Breakage' in SLS 'sls' "
+        "contains a trailing colon" in error
+        for error in res
+    )
+
+
+@pytest.mark.parametrize("verifier", (salt.state.State, salt.state.Compiler))
+def test_verify_high_names_entry_overrides_must_be_list(minion_opts, verifier):
+    """
+    Overrides attached to a names entry must be formed as a list.
+    """
+    high = {
+        "Test Breakage": {
+            "cmd": ["run", {"names": [{"echo something": {"cwd": "/"}}]}],
+            "__sls__": "sls",
+        }
+    }
+
+    with patch("salt.state.State._gather_pillar"):
+        if verifier is salt.state.Compiler:
+            state_obj = verifier(minion_opts, [])
+        else:
+            state_obj = verifier(minion_opts)
+        res = state_obj.verify_high(high)
+
+    assert isinstance(res, list)
+    assert any(
+        "The overrides for 'names' entry 'echo something' in state 'Test Breakage' "
+        "in SLS 'sls' need to be formed as a list" in error
+        for error in res
+    )
+
+
 def test_load_modules_pkg(minion_opts):
     """
     Test load_modules when using this state:

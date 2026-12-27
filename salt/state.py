@@ -520,6 +520,35 @@ def _verify_high(high: dict) -> list[str]:
                                     f"'{id_}' in SLS '{body['__sls__']}' needs to be "
                                     "formed as a list"
                                 )
+                            else:
+                                for name_entry in arg[argfirst]:
+                                    if isinstance(name_entry, str):
+                                        continue
+                                    if (
+                                        not isinstance(name_entry, dict)
+                                        or len(name_entry) != 1
+                                    ):
+                                        errors.append(
+                                            f"The 'names' entry {name_entry!r} in state "
+                                            f"'{id_}' in SLS '{body['__sls__']}' is invalid. "
+                                            "Entries must be strings or single-key dictionaries"
+                                        )
+                                        continue
+                                    name_key, name_overrides = next(
+                                        iter(name_entry.items())
+                                    )
+                                    if name_overrides is None:
+                                        errors.append(
+                                            f"The 'names' entry '{name_key}' in state '{id_}' "
+                                            f"in SLS '{body['__sls__']}' contains a trailing "
+                                            "colon. Omit the colon when no overrides are needed."
+                                        )
+                                    elif not isinstance(name_overrides, list):
+                                        errors.append(
+                                            f"The overrides for 'names' entry '{name_key}' in "
+                                            f"state '{id_}' in SLS '{body['__sls__']}' need to "
+                                            "be formed as a list"
+                                        )
                         if argfirst in STATE_REQUISITE_KEYWORDS:
                             if not isinstance(arg[argfirst], list):
                                 errors.append(
