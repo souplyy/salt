@@ -111,6 +111,31 @@ def test_compile_state_usage(highstate, state_tree_dir):
         assert state_usage_dict["base"]["unused"] == ["bar", "top"]
 
 
+def test_compile_state_usage_marks_included_states_used(highstate, state_tree_dir):
+    """
+    Included states are part of highstate even when they are not directly
+    targeted by the top file. Regression test for #58670.
+    """
+    top = pytest.helpers.temp_file(
+        "top.sls", "base: {'*': [outer]}", str(state_tree_dir)
+    )
+    outer = pytest.helpers.temp_file(
+        "outer.sls",
+        "include:\n  - inner\nouter: test.nop",
+        str(state_tree_dir),
+    )
+    inner = pytest.helpers.temp_file(
+        "inner.sls", "inner: test.nop", str(state_tree_dir)
+    )
+
+    with top, outer, inner:
+        state_usage_dict = highstate.compile_state_usage()
+
+        assert state_usage_dict["base"]["count_used"] == 2
+        assert state_usage_dict["base"]["used"] == ["inner", "outer"]
+        assert state_usage_dict["base"]["unused"] == ["top"]
+
+
 def test_compile_state_usage_empty_topfile(highstate, state_tree_dir):
     """
     See https://github.com/saltstack/salt/issues/61614.

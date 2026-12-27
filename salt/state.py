@@ -5216,6 +5216,20 @@ class BaseHighState:
             return err
 
         matches = self.top_matches(top)
+        used_includes = {}
+        chunks = self.compile_low_chunks()
+        if not isinstance(chunks, list) or (chunks and not isinstance(chunks[0], dict)):
+            return chunks
+
+        for chunk in chunks:
+            if not isinstance(chunk, dict):
+                continue
+            saltenv = chunk.get("__env__", "base")
+            env_used = used_includes.setdefault(saltenv, set())
+            if chunk.get("__sls__"):
+                env_used.add(chunk["__sls__"])
+            env_used.update(chunk.get("__sls_included_from__") or [])
+
         state_usage = {}
 
         for saltenv, states in self.avail.items():
@@ -5231,7 +5245,7 @@ class BaseHighState:
 
             for state in states:
                 env_usage["count_all"] += 1
-                if state in env_matches:
+                if state in env_matches or state in used_includes.get(saltenv, set()):
                     env_usage["count_used"] += 1
                     env_usage["used"].append(state)
                 else:
