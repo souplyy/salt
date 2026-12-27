@@ -695,6 +695,60 @@ def test_add_repo_key_keyserver_chmods_keyring_file(tmp_path):
     chmod_mock.assert_called_once_with(str(keydir / "test-key.gpg"), 0o644)
 
 
+def test_add_repo_key_text_writes_asc_key_without_aptkey(tmp_path):
+    keydir = tmp_path / "keyrings"
+    keydir.mkdir()
+    key_text = (
+        "-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
+        "\n"
+        "test-key\n"
+        "-----END PGP PUBLIC KEY BLOCK-----\n"
+    )
+
+    with patch("salt.modules.aptpkg.get_repo_keys", MagicMock(return_value={})):
+        ret = aptpkg.add_repo_key(
+            text=key_text,
+            aptkey=False,
+            keydir=keydir,
+            keyfile="test.asc",
+        )
+
+    assert ret is True
+    assert (keydir / "test.asc").read_text() == key_text
+    assert stat.S_IMODE((keydir / "test.asc").stat().st_mode) == 0o644
+
+
+def test_add_repo_key_text_dearmors_for_gpg_keyfile(tmp_path):
+    keydir = tmp_path / "keyrings"
+    keydir.mkdir()
+    decrypted = tmp_path / "decrypted.gpg"
+    decrypted.write_bytes(b"dearmored-key")
+
+    with patch("salt.modules.aptpkg.get_repo_keys", MagicMock(return_value={})), patch(
+        "salt.modules.aptpkg._decrypt_key", MagicMock(return_value=str(decrypted))
+    ) as decrypt_mock:
+        ret = aptpkg.add_repo_key(
+            text="armored-key",
+            aptkey=False,
+            keydir=keydir,
+            keyfile="test.gpg",
+        )
+
+    assert ret is True
+    decrypt_mock.assert_called_once()
+    assert decrypt_mock.call_args.kwargs["keyfile"] == "test.gpg"
+    assert (keydir / "test.gpg").read_bytes() == b"dearmored-key"
+    assert stat.S_IMODE((keydir / "test.gpg").stat().st_mode) == 0o644
+
+
+def test_add_repo_key_text_requires_keyfile_without_aptkey(tmp_path, caplog):
+    with patch("salt.modules.aptpkg.get_repo_keys", MagicMock(return_value={})):
+        ret = aptpkg.add_repo_key(text="armored-key", aptkey=False, keydir=tmp_path)
+
+    assert ret is False
+    assert "You must define the name of the key file" in caplog.text
+
+
 def test_decrypt_key_skips_dearmor_for_asc_destination_68464(tmp_path):
     """
     Regression test for #68464.
@@ -1379,6 +1433,33 @@ def test_mod_repo_match():
             )
             repo = aptpkg.mod_repo(source_line_no_slash, enabled=False)
             assert repo[source_line_no_slash]["uri"] == source_uri
+
+
+def test_mod_repo_key_text_uses_signedby_keyring_without_aptkey():
+    repo = (
+        "deb [signed-by=/etc/apt/keyrings/test.gpg] "
+        "http://example.com/debian bookworm main"
+    )
+    sources = MagicMock()
+    sources.list = []
+    add_key = MagicMock(return_value=True)
+
+    with patch(
+        "salt.modules.aptpkg.SourcesList", MagicMock(return_value=sources)
+    ), patch("salt.modules.aptpkg.add_repo_key", add_key), patch(
+        "salt.modules.aptpkg.get_repo", MagicMock(return_value={})
+    ), patch.dict(
+        aptpkg.__salt__, {"config.option": MagicMock(return_value=[])}
+    ):
+        aptpkg.mod_repo(repo, aptkey=False, key_text="armored-key", refresh=False)
+
+    add_key.assert_called_once_with(
+        text="armored-key",
+        aptkey=False,
+        keydir=pathlib.Path("/etc/apt/keyrings"),
+        keyfile="test.gpg",
+    )
+    sources.save.assert_called_once_with()
 
 
 def test_list_downloaded():
