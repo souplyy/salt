@@ -35,6 +35,14 @@ class TestAggregation(TestCase):
             }
             assert aggregate(c, d, level=level) == ["first", "second"]
 
+    def test_negative_level(self):
+        """
+        Negative integer levels must not act as unlimited depth. Regression
+        test for #71038.
+        """
+        with self.assertRaisesRegex(ValueError, "must not be negative"):
+            aggregate({"foo": "first"}, {"foo": "second"}, level=-1)
+
     def test_nested(self):
         a = {"foo": {"bar": "first"}}
         b = {"foo": {"bar": "second"}}
