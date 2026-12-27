@@ -197,6 +197,24 @@ def test_sync_grains_failure_does_not_prevent_startup(minion_opts, caplog):
     assert "boom" in caplog.text
 
 
+def test_sminion_with_disabled_master_does_not_close_missing_channel(minion_opts):
+    """
+    A disabled master has no publish channel to close during salt-call setup.
+    Regression test for #70953.
+    """
+    minion_opts.update(
+        {
+            "master_type": "disable",
+            "master": "",
+            "file_client": "remote",
+        }
+    )
+    with patch("salt.loader.grains", MagicMock(return_value={})), patch.object(
+        salt.minion.SMinion, "gen_modules"
+    ):
+        salt.minion.SMinion(minion_opts)
+
+
 @pytest.mark.parametrize(
     "file_client,expect_sync", [("local", True), ("remote", False)]
 )
