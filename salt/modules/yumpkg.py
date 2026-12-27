@@ -904,7 +904,12 @@ def list_repo_pkgs(*args, **kwargs):
     disablerepo = kwargs.pop("disablerepo", "") or ""
     enablerepo = kwargs.pop("enablerepo", "") or ""
 
-    repo_arg = _get_options(fromrepo=fromrepo, **kwargs)
+    repo_arg = _get_options(
+        fromrepo=fromrepo,
+        disablerepo=disablerepo,
+        enablerepo=enablerepo,
+        **kwargs,
+    )
 
     if fromrepo and not isinstance(fromrepo, list):
         try:
@@ -974,7 +979,7 @@ def list_repo_pkgs(*args, **kwargs):
         cmd_prefix.append("list")
         for pkg_src in ("installed", "available"):
             # Check installed packages first
-            out = _call_yum(cmd_prefix + [pkg_src], ignore_retcode=True)
+            out = _call_yum(repo_arg + cmd_prefix + [pkg_src], ignore_retcode=True)
             if out["retcode"] == 0:
                 _parse_output(out["stdout"], strict=True)
     # The --showduplicates option is added in 3.2.13, but the
@@ -986,15 +991,15 @@ def list_repo_pkgs(*args, **kwargs):
         cmd_prefix.append("list")
         for pkg_src in ("installed", "available"):
             # Check installed packages first
-            out = _call_yum(cmd_prefix + [pkg_src], ignore_retcode=True)
+            out = _call_yum(repo_arg + cmd_prefix + [pkg_src], ignore_retcode=True)
             if out["retcode"] == 0:
                 _parse_output(out["stdout"], strict=True)
     else:
         for repo in repos:
             if _yum() == "tdnf":
-                cmd = ["--quiet", f"--enablerepo={repo}", "list"]
+                cmd = repo_arg + ["--quiet", f"--enablerepo={repo}", "list"]
             else:
-                cmd = [
+                cmd = repo_arg + [
                     "--quiet",
                     "--showduplicates",
                     "repository-packages",

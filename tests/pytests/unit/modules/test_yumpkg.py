@@ -865,6 +865,8 @@ def test_list_repo_pkgs_with_options(list_repos_var):
                 assert cmd.mock_calls[0][1] == (
                     [
                         "yum",
+                        "--disablerepo=*",
+                        "--enablerepo=base",
                         "--quiet",
                         "--showduplicates",
                         "repository-packages",
@@ -900,6 +902,8 @@ def test_list_repo_pkgs_with_options(list_repos_var):
                             assert cmd.mock_calls[index][1] == (
                                 [
                                     "yum",
+                                    "--disablerepo=updates",
+                                    "--enablerepo=base-source",
                                     "--quiet",
                                     "--showduplicates",
                                     "repository-packages",
@@ -915,6 +919,45 @@ def test_list_repo_pkgs_with_options(list_repos_var):
                             continue
                     else:
                         pytest.fail(f"repo '{repo}' not checked")
+
+
+def test_list_repo_pkgs_passes_repo_options(list_repos_var):
+    """
+    Repository command-line options such as disableexcludes are honored.
+    """
+    cmd = MagicMock(return_value={"retcode": 0, "stdout": ""})
+    with patch.dict(
+        yumpkg.__salt__,
+        {
+            "cmd.run": MagicMock(return_value="3.4.5"),
+            "cmd.run_all": cmd,
+            "config.get": MagicMock(return_value=False),
+        },
+    ), patch.object(
+        yumpkg,
+        "list_repos",
+        MagicMock(return_value=list_repos_var),
+    ):
+        yumpkg.list_repo_pkgs("kernel-modules-extra", disableexcludes="main")
+
+    assert cmd.call_count == 2
+    for repo in ("base", "updates"):
+        cmd.assert_any_call(
+            [
+                "yum",
+                "--disableexcludes=main",
+                "--quiet",
+                "--showduplicates",
+                "repository-packages",
+                repo,
+                "list",
+                "kernel-modules-extra",
+            ],
+            output_loglevel="trace",
+            ignore_retcode=True,
+            python_shell=False,
+            env={},
+        )
 
 
 def test_list_upgrades_dnf():
