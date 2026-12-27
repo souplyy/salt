@@ -74,6 +74,21 @@ class TestMutationTracker:
         assert len(report) == 0
 
 
+def test_mutate_key_replaces_dict_and_updates_cached_reference():
+    """
+    mutate_key must remove keys absent from the replacement while keeping
+    references captured before the refresh current. Regression test for
+    #70242.
+    """
+    opts = OptsDict.from_dict({"grains": {"osrelease": "7", "stale": "x"}})
+    cached = opts["grains"]
+
+    opts.mutate_key("grains", {"osrelease": "8"})
+
+    assert dict(opts["grains"]) == {"osrelease": "8"}
+    assert dict(cached) == {"osrelease": "8"}
+
+
 class TestOptsDictBasics:
     """Test basic OptsDict functionality."""
 

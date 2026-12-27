@@ -155,6 +155,12 @@ class DictProxy(dict):
         # Also update underlying dict
         dict.update(self, *args, **kwargs)
 
+    def clear(self):
+        self._ensure_copied()
+        object.__getattribute__(self, "_target").clear()
+        # Also update underlying dict
+        dict.clear(self)
+
     def setdefault(self, key, default=None):
         self._ensure_copied()
         result = object.__getattribute__(self, "_target").setdefault(key, default)
