@@ -185,9 +185,13 @@ def add(
     return __salt__["cmd.retcode"](cmd, python_shell=False) == 0
 
 
-def delete(name, remove=False, force=False):
+def delete(name, remove=False, force=False, local=False):
     """
     Remove a user from the minion
+
+    local
+        Accepted for compatibility with the user state. FreeBSD user
+        operations are always local.
 
     CLI Example:
 
@@ -426,7 +430,7 @@ def chloginclass(name, loginclass, root=None):
     return get_loginclass(name) == loginclass
 
 
-def info(name):
+def info(name, root=None):
     """
     Return user information
 

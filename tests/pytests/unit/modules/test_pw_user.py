@@ -41,6 +41,16 @@ def test_delete():
         assert pw_user.delete("A")
 
 
+def test_delete_accepts_local_argument():
+    mock = MagicMock(return_value=0)
+    with patch.dict(pw_user.__salt__, {"cmd.retcode": mock}):
+        assert pw_user.delete("A", local=True)
+
+
+def test_info_accepts_root_argument():
+    assert pw_user.info("missing-name", root="/") == {}
+
+
 def test_getent():
     """
     Test if user.getent already have a value

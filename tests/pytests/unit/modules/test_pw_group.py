@@ -31,6 +31,17 @@ def test_delete():
         assert pw_group.delete("a")
 
 
+def test_delete_accepts_local_argument():
+    mock = MagicMock(return_value={"retcode": 0})
+    with patch.dict(pw_group.__salt__, {"cmd.run_all": mock}):
+        assert pw_group.delete("a", local=True)
+
+
+@pytest.mark.skip_on_windows(reason="grp not available on Windows")
+def test_info_accepts_root_argument():
+    assert pw_group.info("missing-name", root="/") == {}
+
+
 @pytest.mark.skip_on_windows(reason="grp not available on Windows")
 def test_info():
     """

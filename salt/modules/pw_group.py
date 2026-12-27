@@ -71,9 +71,13 @@ def add(name, gid=None, **kwargs):
     return not ret["retcode"]
 
 
-def delete(name):
+def delete(name, local=False):
     """
     Remove the named group
+
+    local
+        Accepted for compatibility with the group state. FreeBSD group
+        operations are always local.
 
     CLI Example:
 
@@ -86,7 +90,7 @@ def delete(name):
     return not ret["retcode"]
 
 
-def info(name):
+def info(name, root=None):
     """
     Return information about a group
 
