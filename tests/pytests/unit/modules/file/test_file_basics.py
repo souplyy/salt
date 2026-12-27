@@ -102,6 +102,32 @@ def test_symlink_already_in_desired_state(tfile, a_link):
     assert result
 
 
+@pytest.mark.skip_on_windows(reason="os.symlink is not available on Windows")
+def test_symlink_force_replaces_directory(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("target")
+    link = tmp_path / "link"
+    link.mkdir()
+    (link / "nested").write_text("nested")
+
+    assert filemod.symlink(str(target), str(link), force=True)
+    assert os.path.islink(link)
+    assert os.readlink(link) == str(target)
+
+
+@pytest.mark.skip_on_windows(reason="os.symlink is not available on Windows")
+def test_symlink_atomic_replaces_directory(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("target")
+    link = tmp_path / "link"
+    link.mkdir()
+    (link / "nested").write_text("nested")
+
+    assert filemod.symlink(str(target), str(link), atomic=True)
+    assert os.path.islink(link)
+    assert os.readlink(link) == str(target)
+
+
 @pytest.mark.skip_on_windows(reason="os.link is not available on Windows")
 def test_hardlink_sanity(tfile, a_hardlink):
     target = a_hardlink

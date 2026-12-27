@@ -4083,8 +4083,10 @@ def symlink(src, path, force=False, atomic=False, follow_symlinks=True):
         raise CommandExecutionError(msg)
 
     if (os.path.islink(path) or exists(path)) and force and not atomic:
-        os.unlink(path)
+        remove(path)
     elif atomic:
+        if os.path.isdir(path) and not os.path.islink(path):
+            remove(path)
         link_dir = os.path.dirname(path)
         retry = 0
         while retry < 5:
