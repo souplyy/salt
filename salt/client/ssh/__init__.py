@@ -2492,30 +2492,42 @@ def mod_data(fsclient):
     """
     Generate the module arguments for the shim data
     """
-    sync_refs = [
-        "modules",
-        "states",
-        "grains",
-        "renderers",
-        "returners",
-        "utils",
-        "wrapper",
-        "tops",
-    ]
+    sync_refs = {
+        "beacons": {},
+        "clouds": {},
+        "engines": {},
+        "executors": {"tag": "executor"},
+        "grains": {"tag": "grain"},
+        "log_handlers": {},
+        "matchers": {},
+        "modules": {"tag": "module"},
+        "output": {"ext_type_dirs": "outputter_dirs"},
+        "pillar": {},
+        "proxy": {},
+        "renderers": {"tag": "renderer"},
+        "resources": {},
+        "returners": {"tag": "returner"},
+        "sdb": {},
+        "serializers": {},
+        "states": {"tag": "state"},
+        "thorium": {},
+        "tops": {"tag": "top"},
+        "utils": {"ext_type_dirs": "utils_dirs"},
+        "wrapper": {
+            "tag": "wrapper",
+            "base_path": str(salt.loader.SALT_BASE_PATH / "client" / "ssh"),
+        },
+    }
     ret = {}
 
     # Get module directories from global loader (includes entry-points, extension_modules, etc.)
     opts = fsclient.opts
-    for ref in sync_refs:
+    for ref, ref_kwargs in sync_refs.items():
         try:
             # Use salt.loader._module_dirs but skip entry-points (saltexts handled by gen_thin)
             # This still discovers extension_modules from config and module_dirs from CLI
             kwargs = {"load_extensions": False}
-            if ref == "wrapper":
-                kwargs["tag"] = "wrapper"
-                kwargs["base_path"] = str(salt.loader.SALT_BASE_PATH / "client" / "ssh")
-            else:
-                kwargs["tag"] = ref.rstrip("s")
+            kwargs.update(ref_kwargs)
             module_dirs = salt.loader._module_dirs(opts, ref, **kwargs)
 
             for mod_dir in module_dirs:
