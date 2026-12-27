@@ -13,7 +13,7 @@ try:
     import clr
 
     HAS_CLR = True
-except ImportError:
+except (ImportError, RuntimeError):
     log.debug("could not import clr, pythonnet is not available")
 
 HAS_PWSH_SDK = False
