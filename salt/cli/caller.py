@@ -182,13 +182,15 @@ class BaseCaller:
             }
             if metadata is not None:
                 sdata["metadata"] = metadata
+            parsed_args = salt.utils.args.parse_input(
+                self.opts["arg"], no_parse=self.opts.get("no_parse", [])
+            )
             args, kwargs = salt.minion.load_args_and_kwargs(
                 self.minion.functions[fun],
-                salt.utils.args.parse_input(
-                    self.opts["arg"], no_parse=self.opts.get("no_parse", [])
-                ),
+                parsed_args,
                 data=sdata,
             )
+            sdata["arg"] = parsed_args
             try:
                 with salt.utils.files.fopen(proc_fn, "w+b") as fp_:
                     fp_.write(salt.payload.dumps(sdata))
