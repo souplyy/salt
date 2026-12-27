@@ -97,3 +97,36 @@ def test_event_publish_timeout_default_registered_in_master_opts():
 
 def test_event_publish_timeout_not_registered_in_minion_opts():
     assert "event_publish_timeout" not in salt.config.DEFAULT_MINION_OPTS
+
+
+def test_syndic_retries_from_master_config_not_shadowed_by_minion_default(tmp_path):
+    """
+    The documented master-side syndic_retries value must not be replaced by
+    the implicit minion default when the configurations are merged.
+    Regression test for #71196.
+    """
+    master_conf = tmp_path / "master"
+    minion_conf = tmp_path / "minion"
+    master_conf.write_text(
+        f"root_dir: {tmp_path}\nsyndic_master: 127.0.0.1\nsyndic_retries: 20\n"
+    )
+    minion_conf.write_text(f"root_dir: {tmp_path}\nid: syndic\n")
+
+    opts = salt.config.syndic_config(str(master_conf), str(minion_conf))
+
+    assert opts["syndic_retries"] == 20
+
+
+def test_syndic_retries_minion_config_still_overrides_master_default(tmp_path):
+    """
+    An explicit minion-side syndic_retries value retains its historical
+    precedence over the master-side default.
+    """
+    master_conf = tmp_path / "master"
+    minion_conf = tmp_path / "minion"
+    master_conf.write_text(f"root_dir: {tmp_path}\nsyndic_master: 127.0.0.1\n")
+    minion_conf.write_text(f"root_dir: {tmp_path}\nid: syndic\nsyndic_retries: 20\n")
+
+    opts = salt.config.syndic_config(str(master_conf), str(minion_conf))
+
+    assert opts["syndic_retries"] == 20
