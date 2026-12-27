@@ -730,21 +730,21 @@ def _run(
 
             if not salt.utils.pkg.check_bundled():
                 if __grains__["os"] in ["FreeBSD"]:
-                    env_cmd.extend([f"{shell} -c {sys.executable}"])
+                    env_cmd.extend([f"{shell} -c {sys.executable} -E"])
                 else:
-                    env_cmd.extend([sys.executable])
+                    env_cmd.extend([sys.executable, "-E"])
             else:
                 with tempfile.NamedTemporaryFile("w", delete=False) as fp:
                     if __grains__["os"] in ["FreeBSD"]:
                         env_cmd.extend(
                             [
-                                "{} -c {} python {}".format(
+                                "{} -c {} python -E {}".format(
                                     shell, sys.executable, fp.name
                                 )
                             ]
                         )
                     else:
-                        env_cmd.extend([f"{sys.executable} python {fp.name}"])
+                        env_cmd.extend([f"{sys.executable} python -E {fp.name}"])
                     fp.write(py_code)
                     shutil.chown(fp.name, runas)
 

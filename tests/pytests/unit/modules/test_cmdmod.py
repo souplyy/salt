@@ -1234,9 +1234,11 @@ def test_runas_env_all_os(test_os, test_family, bundled):
                                             "-c",
                                         ]
                                     if test_os == "FreeBSD":
-                                        env_cmd.extend([f"{shell} -c {sys.executable}"])
+                                        env_cmd.extend(
+                                            [f"{shell} -c {sys.executable} -E"]
+                                        )
                                     else:
-                                        env_cmd.extend([sys.executable])
+                                        env_cmd.extend([sys.executable, "-E"])
                                     assert popen_mock.call_args_list[0][0][0] == env_cmd
                                 else:
                                     if test_family in ("Solaris", "AIX"):
@@ -1255,7 +1257,7 @@ def test_runas_env_all_os(test_os, test_family, bundled):
                                     if test_os == "FreeBSD":
                                         env_cmd.extend(
                                             [
-                                                "{} -c {} python {}".format(
+                                                "{} -c {} python -E {}".format(
                                                     shell, sys.executable, file_name
                                                 )
                                             ]
@@ -1263,7 +1265,7 @@ def test_runas_env_all_os(test_os, test_family, bundled):
                                     else:
                                         env_cmd.extend(
                                             [
-                                                "{} python {}".format(
+                                                "{} python -E {}".format(
                                                     sys.executable, file_name
                                                 )
                                             ]
@@ -1329,6 +1331,7 @@ def test_runas_env_sudo_group(bundled):
                                             shell,
                                             "-c",
                                             sys.executable,
+                                            "-E",
                                         ]
                                         if same_shell:
                                             exp_ret = [
@@ -1340,6 +1343,7 @@ def test_runas_env_sudo_group(bundled):
                                                 "-i",
                                                 "--",
                                                 sys.executable,
+                                                "-E",
                                             ]
                                         assert (
                                             popen_mock.call_args_list[0][0][0]
@@ -1356,7 +1360,7 @@ def test_runas_env_sudo_group(bundled):
                                             "--",
                                             shell,
                                             "-c",
-                                            "{} python {}".format(
+                                            "{} python -E {}".format(
                                                 sys.executable, file_name
                                             ),
                                         ]
@@ -1369,7 +1373,7 @@ def test_runas_env_sudo_group(bundled):
                                                 _group,
                                                 "-i",
                                                 "--",
-                                                "{} python {}".format(
+                                                "{} python -E {}".format(
                                                     sys.executable, file_name
                                                 ),
                                             ]
