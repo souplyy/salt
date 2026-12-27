@@ -726,8 +726,8 @@ def processor_markdown(lowstate_item, config, **kwargs):
         "id_full": id_full,
         "state_function": state_function,
         "markdown": {
-            "requisites": requisites.decode("utf-8"),
-            "details": details.decode("utf-8"),
+            "requisites": requisites,
+            "details": details,
         },
     }
     return r
