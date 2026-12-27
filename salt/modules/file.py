@@ -4655,6 +4655,16 @@ def restorecon(path, recursive=False):
     return not __salt__["cmd.retcode"](cmd, python_shell=False)
 
 
+def _parse_selinux_context(context):
+    """
+    Split an SELinux context into user, role, type, and range components.
+    """
+    parts = context.split(":", 3)
+    if len(parts) != 4:
+        raise ValueError(f"Invalid SELinux context: {context}")
+    return parts
+
+
 def get_selinux_context(path):
     """
     Get an SELinux context from a given path
@@ -5696,7 +5706,7 @@ def check_perms(
                 current_serole,
                 current_setype,
                 current_serange,
-            ) = get_selinux_context(name).split(":")
+            ) = _parse_selinux_context(get_selinux_context(name))
             log.debug(
                 "Current selinux context user:%s role:%s type:%s range:%s",
                 current_seuser,
@@ -5777,7 +5787,7 @@ def check_perms(
                             current_serole,
                             current_setype,
                             current_serange,
-                        ) = result.split(":")
+                        ) = _parse_selinux_context(result)
                     except ValueError:
                         log.error("Unable to set current selinux attributes")
                         ret["result"] = False
@@ -6405,7 +6415,7 @@ def check_file_meta(
                     current_serole,
                     current_setype,
                     current_serange,
-                ) = get_selinux_context(name).split(":")
+                ) = _parse_selinux_context(get_selinux_context(name))
                 log.debug(
                     "Current selinux context user:%s role:%s type:%s range:%s",
                     current_seuser,

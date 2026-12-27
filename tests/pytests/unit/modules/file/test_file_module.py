@@ -606,3 +606,14 @@ def test_file_move_disallow_copy_and_unlink():
         mock_os_rename.assert_called_once()
         mock_shutil_move.assert_not_called()
         assert ret is True
+
+
+def test_parse_selinux_context_with_category_range():
+    assert filemod._parse_selinux_context(
+        "system_u:object_r:container_file_t:s0:c283,c327"
+    ) == ["system_u", "object_r", "container_file_t", "s0:c283,c327"]
+
+
+def test_parse_selinux_context_rejects_invalid_context():
+    with pytest.raises(ValueError, match="Invalid SELinux context"):
+        filemod._parse_selinux_context("system_u:object_r:container_file_t")
