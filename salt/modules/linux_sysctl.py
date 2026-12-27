@@ -161,7 +161,10 @@ def assign(name, value):
     #    # sysctl -w net.ipv4.tcp_rmem="4096 87380 16777216"
     #    net.ipv4.tcp_rmem = 4096 87380 16777216
     reported_name = proc_name.replace("/", ".")
-    name_pattern = "|".join(re.escape(key) for key in (name, reported_name))
+    proc_path_name = f"/proc/sys/{proc_name}"
+    name_pattern = "|".join(
+        re.escape(key) for key in (name, reported_name, proc_path_name)
+    )
     regex = re.compile(rf"^(?:{name_pattern})\s+=\s+{re.escape(value)}$")
 
     if not regex.match(out) or "Invalid argument" in str(err):

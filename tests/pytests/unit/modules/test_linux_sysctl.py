@@ -161,6 +161,23 @@ def test_assign_success():
         )
 
 
+def test_assign_accepts_proc_path_output():
+    stdout = "/proc/sys/net/ipv4/ip_forward = 1"
+    with patch("os.path.exists", MagicMock(return_value=True)):
+        cmd = {
+            "pid": 1337,
+            "retcode": 0,
+            "stderr": "",
+            "stdout": stdout,
+        }
+        mock_cmd = MagicMock(return_value=cmd)
+        with patch("salt.utils.path.which", MagicMock(return_value="/usr/sbin/sysctl")):
+            with patch.dict(linux_sysctl.__salt__, {"cmd.run_all": mock_cmd}):
+                assert linux_sysctl.assign("net.ipv4.ip_forward", 1) == {
+                    "/proc/sys/net/ipv4/ip_forward": "1"
+                }
+
+
 @pytest.mark.parametrize(
     ("name", "reported_name"),
     [
