@@ -1047,6 +1047,31 @@ def test_build_routes():
         assert debian_ip.build_routes("eth0") == "saltsalt"
 
 
+def test_build_routes_uses_replace_for_idempotent_adds():
+    """
+    Route installation must not fail when networking restarts and the route
+    already exists.
+    """
+    routes = [
+        {
+            "name": "user-vpn",
+            "ipaddr": "192.168.0.0",
+            "netmask": "255.255.255.0",
+            "gateway": "192.168.0.1",
+        }
+    ]
+
+    rendered = debian_ip.build_routes("eth0", routes=routes, test=True)
+
+    assert (
+        "ip route replace 192.168.0.0/255.255.255.0 via 192.168.0.1 dev eth0\n"
+        in rendered
+    )
+    assert (
+        "ip route del 192.168.0.0/255.255.255.0 via 192.168.0.1 dev eth0\n" in rendered
+    )
+
+
 def test_build_routes_exception():
     """
     Test if it add route scripts for a network interface using up commands.
