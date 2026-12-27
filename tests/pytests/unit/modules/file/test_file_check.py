@@ -51,6 +51,56 @@ def get_link_perms():
     return "0755"
 
 
+@pytest.mark.skip_on_windows(reason="POSIX ownership and modes are not available")
+def test_check_file_meta_newfile_reports_requested_metadata(tmp_path):
+    """
+    Creating a file should report the ownership and mode that will be
+    established. Regression test for #69969.
+    """
+    target = str(tmp_path / "new-file")
+
+    ret = filemod.check_file_meta(
+        target,
+        None,
+        None,
+        None,
+        "root",
+        "root",
+        "0600",
+        None,
+        None,
+    )
+
+    assert ret == {
+        "user": "root",
+        "group": "root",
+        "mode": "0600",
+        "newfile": target,
+    }
+
+
+@pytest.mark.skip_on_windows(reason="POSIX ownership and modes are not available")
+def test_check_file_meta_newfile_omits_unrequested_metadata(tmp_path):
+    """
+    Metadata left unspecified should not be reported as a requested change.
+    """
+    target = str(tmp_path / "new-file")
+
+    ret = filemod.check_file_meta(
+        target,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+
+    assert ret == {"newfile": target}
+
+
 @pytest.mark.skip_on_windows(reason="os.symlink is not available on Windows")
 def test_check_file_meta_follow_symlinks(a_link, tfile):
     user = getpass.getuser()

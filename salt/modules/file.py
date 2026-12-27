@@ -6262,6 +6262,18 @@ def check_file_meta(
     except CommandExecutionError:
         lstats = {}
 
+    if not lstats and not salt.utils.platform.is_windows():
+        # A new file has no current metadata to compare against. Report the
+        # ownership and mode that will be established so create plans retain
+        # the same audit information as changes to existing files.
+        if user is not None:
+            changes["user"] = user
+        if group is not None:
+            changes["group"] = group
+        desired_mode = salt.utils.files.normalize_mode(mode)
+        if desired_mode is not None:
+            changes["mode"] = desired_mode
+
     if not lstats and not new_file_diff:
         changes["newfile"] = name
         if any([ignore_ordering, ignore_whitespace, ignore_comment_characters]):
