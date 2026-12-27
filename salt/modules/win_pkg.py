@@ -1355,6 +1355,15 @@ def _clean_installer_cache(saltenv):
             log.error("Failed to write %s: %s", cache_file, exc)
 
 
+def _in_hidden_repo_dir(root, local_dest):
+    """
+    Return whether a repository directory is hidden relative to the winrepo
+    cache directory.
+    """
+    short_path = os.path.relpath(root, local_dest)
+    return short_path != "." and re.search(r"(^|[\\/])\..*", short_path) is not None
+
+
 def genrepo(**kwargs):
     """
     Generate package metadata db based on files within the winrepo_source_dir
@@ -1408,8 +1417,8 @@ def genrepo(**kwargs):
         repo_details.local_dest, followlinks=False
     ):
 
-        # Skip hidden directories (.git)
-        if re.search(r"[\\/]\..*", root):
+        # Skip hidden directories inside the repository (.git)
+        if _in_hidden_repo_dir(root, repo_details.local_dest):
             log.debug("Skipping files in directory: %s", root)
             continue
 
