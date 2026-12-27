@@ -642,6 +642,24 @@ def test_interfaces_ifconfig_freebsd(freebsd_interfaces_dict):
     assert interfaces == freebsd_interfaces_dict
 
 
+def test_interfaces_ifconfig_freebsd_cidr_ipv4():
+    interfaces = network._interfaces_ifconfig(
+        """\
+em0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500
+        inet 192.168.1.100/24 broadcast 192.168.1.255
+"""
+    )
+
+    assert interfaces["em0"]["inet"] == [
+        {
+            "address": "192.168.1.100",
+            "broadcast": "192.168.1.255",
+            "netmask": "255.255.255.0",
+        }
+    ]
+    assert network.ip_addrs(interface_data=interfaces) == ["192.168.1.100"]
+
+
 def test_interfaces_ifconfig_solaris():
     with patch("salt.utils.platform.is_sunos", return_value=True):
         expected_interfaces = {

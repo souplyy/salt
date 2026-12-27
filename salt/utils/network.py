@@ -873,7 +873,13 @@ def _interfaces_ifconfig(out):
                 if "inet" not in data:
                     data["inet"] = list()
                 addr_obj = dict()
-                addr_obj["address"] = mip.group(1)
+                address = mip.group(1)
+                if "/" in address:
+                    address, prefixlen = address.split("/", 1)
+                    cidr_netmask = cidr_to_ipv4_netmask(prefixlen)
+                    if cidr_netmask:
+                        addr_obj["netmask"] = cidr_netmask
+                addr_obj["address"] = address
                 mmask = pmask.match(line)
                 if mmask:
                     if mmask.group(1):
