@@ -4020,7 +4020,19 @@ class GitFS(GitBase):
             )
         # No need to get the ioloop reference if we're not initializing remotes
         io_loop = tornado.ioloop.IOLoop.current() if init_remotes else None
-        if not init_remotes or io_loop not in cls.instance_map:
+        loop_instances = None
+        cache_key = None
+        if init_remotes:
+            if cache_root is not None:
+                cache_key = cache_root
+            else:
+                cache_key = salt.utils.path.join(opts["cachedir"], cls.role)
+            loop_instances = cls.instance_map.get(io_loop)
+            if loop_instances is None:
+                loop_instances = {}
+                cls.instance_map[io_loop] = loop_instances
+
+        if not init_remotes or cache_key not in loop_instances:
             # We only evaluate the second condition in this if statement if
             # we're initializing remotes, so we won't get here unless io_loop
             # is something other than None.
@@ -4041,11 +4053,13 @@ class GitFS(GitBase):
                 log.debug("Created gitfs object with uninitialized remotes")
             else:
                 log.debug("Created gitfs object for process %s", os.getpid())
-                # Add to the instance map so we can re-use later
-                cls.instance_map[io_loop] = obj
+                # Add to the instance map so we can re-use later. Instances are
+                # keyed by cache root as well as IOLoop because callers such as
+                # masterless grain synchronization use a temporary cachedir.
+                loop_instances[cache_key] = obj
             return obj
         log.debug("Re-using gitfs object for process %s", os.getpid())
-        return cls.instance_map[io_loop]
+        return loop_instances[cache_key]
 
     # pylint: disable=super-init-not-called
     def __init__(
