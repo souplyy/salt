@@ -1248,6 +1248,48 @@ def test_clean_metadata_with_options():
             )
 
 
+@pytest.mark.parametrize(
+    "repo",
+    [
+        "",
+        "../escaped",
+        "bad/repo",
+        "bad repo",
+        "bad]\nenabled=0\n[injected",
+    ],
+)
+def test_mod_repo_rejects_invalid_repo_id(repo):
+    """
+    Repository IDs are written both as ini section names and filenames, so
+    they must use only the characters accepted by DNF. Regression test for
+    #71166.
+    """
+    with pytest.raises(SaltInvocationError, match="Invalid repository ID"):
+        yumpkg.mod_repo(
+            repo,
+            basedir="/tmp/repos.d",
+            name="Example",
+            baseurl="http://example.invalid/",
+        )
+
+
+@pytest.mark.parametrize(
+    "repo",
+    [
+        "base",
+        "CentOS-Base",
+        "base_source",
+        "base.repo",
+        "copr:copr.fedorainfracloud.org:owner:project",
+    ],
+)
+def test_validate_repo_id_accepts_dnf_characters(repo):
+    """
+    IDs using the character set accepted by DNF should be accepted.
+    """
+    yumpkg._validate_repo_id(repo)
+
+
 def test_del_repo_error():
     basedir = "/mr/krabs"
     ret_dict = {

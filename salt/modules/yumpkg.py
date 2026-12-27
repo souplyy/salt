@@ -120,6 +120,24 @@ def _strip_headers(output, *args):
     return ret
 
 
+_VALID_REPO_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]+$")
+
+
+def _validate_repo_id(repo):
+    """
+    Validate a yum/dnf repository ID.
+
+    DNF accepts ASCII letters, digits, dashes, underscores, periods, and
+    colons in repository IDs. Rejecting other characters prevents repository
+    creation from escaping basedir or injecting additional ini sections.
+    """
+    if not repo or _VALID_REPO_ID_RE.fullmatch(repo) is None:
+        raise SaltInvocationError(
+            "Invalid repository ID '{}'. Repository IDs may only contain ASCII "
+            "letters, digits, dashes, underscores, periods, and colons.".format(repo)
+        )
+
+
 def _get_copr_repo(copr):
     copr = copr.split(":", 1)[1]
     copr = copr.split("/", 1)
@@ -3340,6 +3358,8 @@ def mod_repo(repo, basedir=None, **kwargs):
         copr_name = repo.split(":", 1)[1]
         repo = _get_copr_repo(repo)
         use_copr = True
+
+    _validate_repo_id(repo)
 
     # Build a list of keys to be deleted
     todelete = []
