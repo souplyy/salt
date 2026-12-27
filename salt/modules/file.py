@@ -3669,7 +3669,7 @@ def append(path, *args, **kwargs):
 
     # Make sure we have a newline at the end of the file. Do this in binary
     # mode so SEEK_END with nonzero offset will work.
-    with salt.utils.files.fopen(path, "rb+") as ofile:
+    with salt.utils.files.fopen(path, "ab+") as ofile:
         linesep = salt.utils.stringutils.to_bytes(os.linesep)
         try:
             ofile.seek(-len(linesep), os.SEEK_END)

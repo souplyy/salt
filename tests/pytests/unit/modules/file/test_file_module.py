@@ -225,6 +225,15 @@ def test_append_newline_at_eof(subdir):
     os.remove(tfile.name)
 
 
+def test_append_creates_missing_file(subdir):
+    path = str(subdir / "newfile")
+
+    filemod.append(path, "bar")
+
+    with salt.utils.files.fopen(path) as newfile:
+        assert salt.utils.stringutils.to_unicode(newfile.read()) == "bar" + os.linesep
+
+
 def test_extract_hash(subdir):
     """
     Check various hash file formats.
