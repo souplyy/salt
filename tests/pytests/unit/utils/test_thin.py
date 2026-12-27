@@ -664,7 +664,7 @@ def test_get_tops_extra_mods(thin_ctx):
         base_tops.extend(["immutables"])
     libs = salt.utils.thin.find_site_modules("contextvars")
     foo = {"__file__": os.sep + os.path.join("custom", "foo", "__init__.py")}
-    bar = {"__file__": os.sep + os.path.join("custom", "bar")}
+    bar = {"__file__": os.sep + os.path.join("custom", "bar.py")}
     with patch("salt.utils.thin.find_site_modules", MagicMock(side_effect=[libs])):
         with patch(
             "builtins.__import__",
@@ -842,6 +842,45 @@ def test_min_sum(thin_ctx):
 
 @patch("salt.utils.thin.sys.version_info", (2, 5))
 @patch("salt.exceptions.SaltSystemExit", Exception)
+def test_get_tops_extra_namespace_package_mod(tmp_path, monkeypatch):
+    """
+    Extra modules inside namespace packages should resolve to the package
+    contents rather than the namespace parent. Regression test for #70287.
+    """
+    pkg = tmp_path / "thinns_extra" / "modpkg"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    tops = thin.get_tops(extra_mods="thinns_extra.modpkg")
+
+    assert (str(pkg), ("thinns_extra",)) in tops
+
+
+def test_gen_thin_rebuilds_when_configured_contents_change(tmp_path):
+    """
+    A cached thin archive must be regenerated when the configured inputs
+    that decide its contents change. Regression test for #70287.
+    """
+    pkg = tmp_path / "smallpkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("")
+    cachedir = tmp_path / "cache"
+
+    with patch.object(thin, "get_tops", return_value=[(str(pkg), None)]), patch.object(
+        thin, "_discover_saltexts", return_value=([], {})
+    ):
+        thin.gen_thin(str(cachedir), extra_mods="one")
+        version_file = cachedir / "thin" / "version"
+        os.utime(version_file, (0, 0))
+
+        thin.gen_thin(str(cachedir), extra_mods="one")
+        assert os.path.getmtime(version_file) == 0
+
+        thin.gen_thin(str(cachedir), extra_mods="two")
+        assert os.path.getmtime(version_file) != 0
+
+
 def test_gen_thin_fails_ancient_python_version(thin_ctx):
     """
     Test thin.gen_thin function raises an exception

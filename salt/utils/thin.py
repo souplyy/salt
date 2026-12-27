@@ -5,6 +5,7 @@ Generate the salt thin tarball from the installed python files
 import contextlib
 import contextvars as py_contextvars
 import copy
+import hashlib
 import importlib.util
 import inspect
 import io
@@ -485,12 +486,9 @@ def get_tops(extra_mods="", so_mods=""):
     for mod in [m for m in extra_mods.split(",") if m]:
         if mod not in locals() and mod not in globals():
             try:
-                moddir, modname = os.path.split(__import__(mod).__file__)
-                base, _ = os.path.splitext(modname)
-                if base == "__init__":
-                    tops.append((moddir, None))
-                else:
-                    tops.append((os.path.join(moddir, base + ".py"), None))
+                module = __import__(mod, fromlist=["__name__"])
+                root_mod, namespace = _get_package_root_mod(module)
+                _add_dependency(tops, root_mod, namespace=namespace or None)
             except ImportError as err:
                 log.error(
                     'Unable to import extra-module "%s": %s', mod, err, exc_info=True
@@ -645,6 +643,8 @@ def _get_package_root_mod(mod):
     part of the root module.
     """
     parts = mod.__name__.split(".")
+    if len(parts) == 1:
+        return mod, ()
     level = 0
     while level < len(parts):
         root_mod_name = ".".join(parts[: level + 1])
@@ -653,8 +653,9 @@ def _get_package_root_mod(mod):
         if getattr(root_mod, "__file__", None):
             return root_mod, tuple(parts[:level])
         level += 1
-    # If we reached here, it's a namespace package
-    return sys.modules[parts[0]], ()
+    # If every component is a namespace package, package the requested
+    # innermost module while preserving its parent namespace directories.
+    return mod, tuple(parts[:-1])
 
 
 def _discover_saltexts(allowlist=None, blocklist=None):
@@ -699,6 +700,7 @@ def _discover_saltexts(allowlist=None, blocklist=None):
         if entry_point.dist.name not in loaded_saltexts:
             loaded_saltexts[entry_point.dist.name] = {
                 "name": dist_name,
+                "version": entry_point.dist.version,
                 "entrypoints": {},
             }
 
@@ -741,6 +743,41 @@ def _pack_saltext_dists(saltext_dists, digest_collector, tfp):
             info.size = len(defs)
             tfp.addfile(tarinfo=info, fileobj=io.BytesIO(defs))
         digest_collector.add_data(defs)
+
+
+def _thin_input_fingerprint(
+    *,
+    extra_mods,
+    so_mods,
+    compress,
+    extended_cfg,
+    exclude_saltexts,
+    saltext_allowlist,
+    saltext_blocklist,
+    tops,
+    saltext_dists,
+):
+    """
+    Return a stable fingerprint of the configuration and resolved contents
+    that determine what belongs in a thin archive.
+    """
+    payload = {
+        "extra_mods": extra_mods or "",
+        "so_mods": so_mods or "",
+        "compress": compress,
+        "extended_cfg": extended_cfg or {},
+        "exclude_saltexts": bool(exclude_saltexts),
+        "saltext_allowlist": saltext_allowlist,
+        "saltext_blocklist": saltext_blocklist,
+        "tops": [
+            [os.path.abspath(top), list(namespace or ())] for top, namespace in tops
+        ],
+        "saltext_dists": saltext_dists or {},
+    }
+    encoded = salt.utils.json.dumps(payload, sort_keys=True, default=str).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def gen_thin(
@@ -789,10 +826,42 @@ def gen_thin(
     salt_call = os.path.join(thindir, "salt-call")
     pymap_cfg = os.path.join(thindir, "supported-versions")
     code_checksum = os.path.join(thindir, "code-checksum")
+    input_fingerprint = os.path.join(thindir, "input-fingerprint")
     digest_collector = salt.utils.hashutils.DigestCollector()
 
     with salt.utils.files.fopen(salt_call, "wb") as fp_:
         fp_.write(_get_salt_call("pyall", **_get_ext_namespaces(extended_cfg)))
+
+    tops_py_version_mapping = {}
+    tops = get_tops(extra_mods=extra_mods, so_mods=so_mods)
+    saltext_dists = {}
+    if not exclude_saltexts:
+        if compress != "gzip":
+            # The reason being that we're generating the filtered entrypoints
+            # and adding them from memory - if this is deemed as unnecessary,
+            # we would need the absolute path to the entry_points.txt file for
+            # the distribution, which is only available as a protected attribute.
+            # Salt-SSH never overrides `compress` from gzip though.
+            log.warning("Cannot include saltexts in thin when compression is not gzip")
+            exclude_saltexts = True
+        else:
+            mods, saltext_dists = _discover_saltexts(
+                allowlist=saltext_allowlist, blocklist=saltext_blocklist
+            )
+            # Deduplicate in case some saltexts were passed in thin_extra_modules
+            tops.extend(mod for mod in mods if mod not in tops)
+
+    fingerprint = _thin_input_fingerprint(
+        extra_mods=extra_mods,
+        so_mods=so_mods,
+        compress=compress,
+        extended_cfg=extended_cfg,
+        exclude_saltexts=exclude_saltexts,
+        saltext_allowlist=saltext_allowlist,
+        saltext_blocklist=saltext_blocklist,
+        tops=tops,
+        saltext_dists=saltext_dists,
+    )
 
     if os.path.isfile(thintar):
         if not overwrite:
@@ -802,6 +871,12 @@ def gen_thin(
                 if overwrite is False and os.path.isfile(pythinver):
                     with salt.utils.files.fopen(pythinver) as fh_:
                         overwrite = fh_.read() != str(sys.version_info[0])
+                if overwrite is False:
+                    if not os.path.isfile(input_fingerprint):
+                        overwrite = True
+                    else:
+                        with salt.utils.files.fopen(input_fingerprint) as fh_:
+                            overwrite = fh_.read() != fingerprint
             else:
                 overwrite = True
 
@@ -819,24 +894,6 @@ def gen_thin(
                     )
         else:
             return thintar
-
-    tops_py_version_mapping = {}
-    tops = get_tops(extra_mods=extra_mods, so_mods=so_mods)
-    if not exclude_saltexts:
-        if compress != "gzip":
-            # The reason being that we're generating the filtered entrypoints
-            # and adding them from memory - if this is deemed as unnecessary,
-            # we would need the absolute path to the entry_points.txt file for
-            # the distribution, which is only available as a protected attribute.
-            # Salt-SSH never overrides `compress` from gzip though.
-            log.warning("Cannot include saltexts in thin when compression is not gzip")
-            exclude_saltexts = True
-        else:
-            mods, saltext_dists = _discover_saltexts(
-                allowlist=saltext_allowlist, blocklist=saltext_blocklist
-            )
-            # Deduplicate in case some saltexts were passed in thin_extra_modules
-            tops.extend(mod for mod in mods if mod not in tops)
 
     tops_py_version_mapping[sys.version_info.major] = tops
 
@@ -926,6 +983,8 @@ def gen_thin(
         fp_.write(str(sys.version_info.major))
     with salt.utils.files.fopen(code_checksum, "w+") as fp_:
         fp_.write(digest_collector.digest())
+    with salt.utils.files.fopen(input_fingerprint, "w+") as fp_:
+        fp_.write(fingerprint)
     os.chdir(os.path.dirname(thinver))
 
     for fname in [
