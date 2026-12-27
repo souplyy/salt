@@ -89,7 +89,9 @@ def disabled(name="allprofiles"):
     return ret
 
 
-def add_rule(name, localport, protocol="tcp", action="allow", dir="in", remoteip="any"):
+def add_rule(
+    name, localport=None, protocol="tcp", action="allow", dir="in", remoteip="any"
+):
     """
     Add a new inbound or outbound rule to the firewall policy
 
@@ -98,9 +100,9 @@ def add_rule(name, localport, protocol="tcp", action="allow", dir="in", remoteip
         name (str): The name of the rule. Must be unique and cannot be "all".
             Required.
 
-        localport (int): The port the rule applies to. Must be a number between
-            0 and 65535. Can be a range. Can specify multiple ports separated by
-            commas. Required.
+        localport (Optional[int]): The port the rule applies to. Must be a number
+            between 0 and 65535. Can be a range. Can specify multiple ports
+            separated by commas. If omitted, the rule applies to all ports.
 
         protocol (Optional[str]): The protocol. Can be any of the following:
 

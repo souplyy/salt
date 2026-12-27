@@ -166,7 +166,9 @@ def get_rule(name="all"):
     return {name: ret["stdout"]}
 
 
-def add_rule(name, localport, protocol="tcp", action="allow", dir="in", remoteip="any"):
+def add_rule(
+    name, localport=None, protocol="tcp", action="allow", dir="in", remoteip="any"
+):
     """
     .. versionadded:: 2015.5.0
 
@@ -181,7 +183,7 @@ def add_rule(name, localport, protocol="tcp", action="allow", dir="in", remoteip
         localport (int):
             The port the rule applies to. Must be a number between 0 and 65535.
             Can be a range. Can specify multiple ports separated by commas.
-            Required.
+            If omitted, the rule applies to all ports.
 
         protocol (:obj:`str`, optional):
             The protocol. Default is ``tcp``. Can be any of the following:
@@ -248,7 +250,9 @@ def add_rule(name, localport, protocol="tcp", action="allow", dir="in", remoteip
         f"remoteip={remoteip}",
     ]
 
-    if protocol is None or ("icmpv4" not in protocol and "icmpv6" not in protocol):
+    if localport is not None and (
+        protocol is None or ("icmpv4" not in protocol and "icmpv6" not in protocol)
+    ):
         cmd.append(f"localport={localport}")
 
     ret = __salt__["cmd.run_all"](cmd, python_shell=False, ignore_retcode=True)
