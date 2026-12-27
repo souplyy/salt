@@ -327,6 +327,27 @@ else:
 log = logging.getLogger(__name__)
 
 
+def _ssh_private_key_path(opts):
+    """
+    Resolve the private key path used for SSH connections.
+    """
+    if opts.get("ssh_use_home_key") and os.path.isfile(
+        os.path.expanduser("~/.ssh/id_rsa")
+    ):
+        return os.path.expanduser("~/.ssh/id_rsa")
+
+    priv = opts.get("ssh_priv")
+    if priv:
+        return priv
+
+    roster_defaults = opts.get("roster_defaults") or {}
+    priv = roster_defaults.get("priv")
+    if priv:
+        return priv
+
+    return os.path.join(opts["pki_dir"], "ssh", "salt-ssh.rsa")
+
+
 class SSH(MultiprocessingStateMixin):
     """
     Create an SSH execution system
@@ -367,22 +388,8 @@ class SSH(MultiprocessingStateMixin):
             self._update_targets()
         # If we're in a wfunc, we need to get the ssh key location from the
         # top level opts, stored in __master_opts__
-        if "__master_opts__" in self.opts:
-            if self.opts["__master_opts__"].get("ssh_use_home_key") and os.path.isfile(
-                os.path.expanduser("~/.ssh/id_rsa")
-            ):
-                priv = os.path.expanduser("~/.ssh/id_rsa")
-            else:
-                priv = self.opts["__master_opts__"].get(
-                    "ssh_priv",
-                    os.path.join(
-                        self.opts["__master_opts__"]["pki_dir"], "ssh", "salt-ssh.rsa"
-                    ),
-                )
-        else:
-            priv = self.opts.get(
-                "ssh_priv", os.path.join(self.opts["pki_dir"], "ssh", "salt-ssh.rsa")
-            )
+        key_opts = self.opts.get("__master_opts__", self.opts)
+        priv = _ssh_private_key_path(key_opts)
         if priv != "agent-forwarding":
             if not os.path.isfile(priv):
                 try:
@@ -593,21 +600,14 @@ class SSH(MultiprocessingStateMixin):
 
     def get_pubkey(self):
         """
-        Return the key string for the SSH public key
+        Return the key material and type for the SSH public key.
         """
-        if (
-            "__master_opts__" in self.opts
-            and self.opts["__master_opts__"].get("ssh_use_home_key")
-            and os.path.isfile(os.path.expanduser("~/.ssh/id_rsa"))
-        ):
-            priv = os.path.expanduser("~/.ssh/id_rsa")
-        else:
-            priv = self.opts.get(
-                "ssh_priv", os.path.join(self.opts["pki_dir"], "ssh", "salt-ssh.rsa")
-            )
+        key_opts = self.opts.get("__master_opts__", self.opts)
+        priv = _ssh_private_key_path(key_opts)
         pub = f"{priv}.pub"
         with salt.utils.files.fopen(pub, "r") as fp_:
-            return f"{fp_.read().split()[1]} rsa root@master"
+            pub_fields = fp_.read().split()
+            return pub_fields[1], pub_fields[0]
 
     def key_deploy(self, host, ret):
         """
@@ -641,10 +641,12 @@ class SSH(MultiprocessingStateMixin):
         """
         The ssh-copy-id routine
         """
+        key, key_type = self.get_pubkey()
         argv = [
             "ssh.set_auth_key",
             target.get("user", "root"),
-            self.get_pubkey(),
+            key,
+            f"enc={key_type}",
         ]
 
         single = Single(

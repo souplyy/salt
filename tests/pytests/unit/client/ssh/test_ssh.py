@@ -80,6 +80,90 @@ def test_ssh_kwargs(opts, roster):
         assert client.defaults["identities_only"] is True
 
 
+def test_ssh_roster_default_private_key(opts, tmp_path):
+    """
+    roster_defaults priv selects the key generated and used by salt-ssh.
+    """
+    priv = str(tmp_path / "keys" / "salt-ssh.ed25519")
+    (tmp_path / "keys").mkdir()
+    opts["roster_defaults"] = {"priv": priv}
+
+    with patch("salt.roster.get_roster_file", MagicMock(return_value="")), patch(
+        "salt.client.ssh.shell.gen_key"
+    ) as gen_key:
+        client = ssh.SSH(opts)
+
+    assert client.defaults["priv"] == priv
+    gen_key.assert_called_once_with(priv)
+
+
+def test_ssh_get_pubkey_uses_roster_default_key_type(opts, tmp_path):
+    """
+    Key deployment must use both the configured key material and its type.
+    """
+    priv = str(tmp_path / "keys" / "salt-ssh.ed25519")
+    (tmp_path / "keys").mkdir()
+    opts["roster_defaults"] = {"priv": priv}
+
+    with patch("salt.roster.get_roster_file", MagicMock(return_value="")), patch(
+        "salt.client.ssh.shell.gen_key"
+    ):
+        client = ssh.SSH(opts)
+
+    with salt.utils.files.fopen(f"{priv}.pub", "w") as fp_:
+        fp_.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest root@master\n")
+
+    assert client.get_pubkey() == (
+        "AAAAC3NzaC1lZDI1NTE5AAAAITest",
+        "ssh-ed25519",
+    )
+
+
+def test_ssh_priv_takes_precedence_over_roster_default(opts, tmp_path):
+    """
+    An explicit ssh_priv remains authoritative over roster_defaults priv.
+    """
+    ssh_priv = str(tmp_path / "configured" / "ssh-key")
+    roster_priv = str(tmp_path / "configured" / "roster-key")
+    (tmp_path / "configured").mkdir()
+    opts["ssh_priv"] = ssh_priv
+    opts["roster_defaults"] = {"priv": roster_priv}
+
+    with patch("salt.roster.get_roster_file", MagicMock(return_value="")), patch(
+        "salt.client.ssh.shell.gen_key"
+    ) as gen_key:
+        client = ssh.SSH(opts)
+
+    assert client.defaults["priv"] == ssh_priv
+    gen_key.assert_called_once_with(ssh_priv)
+
+
+def test_key_deploy_passes_public_key_type(opts):
+    """
+    ssh.set_auth_key receives non-RSA public keys with their real key type.
+    """
+    with patch("salt.roster.get_roster_file", MagicMock(return_value="")), patch(
+        "salt.client.ssh.shell.gen_key"
+    ):
+        client = ssh.SSH(opts)
+
+    client.get_pubkey = MagicMock(return_value=("AAAATest", "ssh-ed25519"))
+    target = {"user": "root"}
+    with patch.object(ssh, "Single") as single_mock, patch(
+        "salt.utils.path.which", MagicMock(return_value=None)
+    ):
+        single_mock.return_value.run.return_value = ("", "", 0)
+        client._key_deploy_run("localhost", target, re_run=False)
+
+    argv = single_mock.call_args.args[1]
+    assert argv == [
+        "ssh.set_auth_key",
+        "root",
+        "AAAATest",
+        "enc=ssh-ed25519",
+    ]
+
+
 def test_ssh_fsclient_refreshes_fileserver(opts):
     """
     Regression test for #66148.
