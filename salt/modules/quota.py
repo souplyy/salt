@@ -232,7 +232,7 @@ def get_mode(device):
     """
     ret = {}
     cmd = f"quotaon -p {device}"
-    out = __salt__["cmd.run"](cmd, python_shell=False)
+    out = __salt__["cmd.run"](cmd, python_shell=False, ignore_retcode=True)
     for line in out.splitlines():
         comps = line.strip().split()
         if comps[3] not in ret:
