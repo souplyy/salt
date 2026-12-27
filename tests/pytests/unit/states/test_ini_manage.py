@@ -10,6 +10,7 @@ import pytest
 
 import salt.modules.ini_manage as mod_ini_manage
 import salt.states.ini_manage as ini_manage
+import salt.utils.files
 from tests.support.mock import MagicMock, patch
 
 
@@ -321,3 +322,28 @@ def test_warnings_being_passed_on(tmp_path, sections):
 
         exp_ret["changes"] = {"general": {"hostname": "myserver.com"}}
         assert ini_manage.sections_absent(name, ["general"]) == exp_ret
+
+
+def test_options_present_strict_preserves_no_spaces_when_removing(tmp_path):
+    """
+    Strict removal rewrites the file, so it must retain the no_spaces format
+    requested for the state. Regression test for #71192.
+    """
+    name = str(tmp_path / "test_strict_no_spaces.ini")
+    with salt.utils.files.fopen(name, "w", encoding="utf-8") as fp_:
+        fp_.write("a=1\nb=2\n\n[s]\nx=1\ny=2\n\n[old]\nz=3\n")
+
+    sections = {"a": "1", "b": "2", "s": {"x": "1", "y": "2"}}
+    ret = ini_manage.options_present(
+        name, sections=sections, strict=True, no_spaces=True
+    )
+
+    assert ret["result"] is True
+    with salt.utils.files.fopen(name, encoding="utf-8") as fp_:
+        contents = fp_.read()
+    assert "a=1" in contents
+    assert "b=2" in contents
+    assert "x=1" in contents
+    assert "y=2" in contents
+    assert " = " not in contents
+    assert "[old]" not in contents

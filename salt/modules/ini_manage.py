@@ -171,7 +171,9 @@ def get_option(file_name, section, option, separator="=", encoding=None):
         return inifile.get(option, None)
 
 
-def remove_option(file_name, section, option, separator="=", encoding=None):
+def remove_option(
+    file_name, section, option, separator="=", encoding=None, no_spaces=False
+):
     """
     Remove a key/value pair from a section in an ini file. Returns the value of
     the removed key, or ``None`` if nothing was removed.
@@ -201,6 +203,13 @@ def remove_option(file_name, section, option, separator="=", encoding=None):
 
             .. versionadded:: 3006.6
 
+        no_spaces (bool):
+            A bool value that specifies that the key/value separator will not
+            be wrapped with spaces when the file is rewritten. Default is
+            ``False``.
+
+            .. versionadded:: 3008.8
+
     Returns:
         str: A string value representing the option that was removed or ``None``
             if nothing was removed
@@ -221,7 +230,9 @@ def remove_option(file_name, section, option, separator="=", encoding=None):
 
     """
 
-    inifile = _Ini.get_ini_file(file_name, separator=separator, encoding=encoding)
+    inifile = _Ini.get_ini_file(
+        file_name, separator=separator, encoding=encoding, no_spaces=no_spaces
+    )
     if isinstance(inifile.get(section), (dict, OrderedDict)):
         value = inifile.get(section, {}).pop(option, None)
     else:
@@ -286,7 +297,7 @@ def get_section(file_name, section, separator="=", encoding=None):
     return ret
 
 
-def remove_section(file_name, section, separator="=", encoding=None):
+def remove_section(file_name, section, separator="=", encoding=None, no_spaces=False):
     """
     Remove a section in an ini file. Returns the removed section as a
     dictionary, or ``None`` if nothing is removed.
@@ -312,6 +323,13 @@ def remove_section(file_name, section, separator="=", encoding=None):
 
             .. versionadded:: 3006.6
 
+        no_spaces (bool):
+            A bool value that specifies that the key/value separator will not
+            be wrapped with spaces when the file is rewritten. Default is
+            ``False``.
+
+            .. versionadded:: 3008.8
+
     Returns:
         dict: A dictionary containing the names and values of all items in the
             section that was removed or ``None`` if nothing was removed
@@ -332,7 +350,9 @@ def remove_section(file_name, section, separator="=", encoding=None):
 
     """
 
-    inifile = _Ini.get_ini_file(file_name, separator=separator, encoding=encoding)
+    inifile = _Ini.get_ini_file(
+        file_name, separator=separator, encoding=encoding, no_spaces=no_spaces
+    )
     if section in inifile:
         section = inifile.pop(section)
         inifile.flush()
@@ -341,6 +361,7 @@ def remove_section(file_name, section, separator="=", encoding=None):
             if key[0] != "#":
                 ret.update({key: value})
         return ret
+    return None
 
 
 def get_ini(file_name, separator="=", encoding=None):
