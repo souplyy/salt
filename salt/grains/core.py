@@ -3670,6 +3670,27 @@ def default_gateway():
     return grains
 
 
+def _split_kernel_cmdline(cmdline):
+    """
+    Split a kernel command line on whitespace outside double quotes.
+    """
+    params = []
+    param = []
+    in_quotes = False
+    for char in cmdline.strip():
+        if char == '"':
+            in_quotes = not in_quotes
+        if char.isspace() and not in_quotes:
+            if param:
+                params.append("".join(param))
+                param = []
+        else:
+            param.append(char)
+    if param:
+        params.append("".join(param))
+    return params
+
+
 def kernelparams():
     """
     Return the kernel boot parameters
@@ -3684,9 +3705,8 @@ def kernelparams():
             ) as fhr:
                 cmdline = fhr.read()
                 grains = {"kernelparams": []}
-                for data in [
-                    item.split("=") for item in salt.utils.args.shlex_split(cmdline)
-                ]:
+                for item in _split_kernel_cmdline(cmdline):
+                    data = item.split("=", 1)
                     value = None
                     if len(data) == 2:
                         value = data[1].strip('"')

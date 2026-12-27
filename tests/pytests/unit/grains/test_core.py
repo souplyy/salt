@@ -3631,6 +3631,19 @@ def test_kernelparams_return_windows():
                 ]
             },
         ),
+        (
+            "root=UUID=1782601d-4dea-4310-a3fa-d64d03ee51fd rootflags=subvol=@root",
+            {
+                "kernelparams": [
+                    ("root", "UUID=1782601d-4dea-4310-a3fa-d64d03ee51fd"),
+                    ("rootflags", "subvol=@root"),
+                ]
+            },
+        ),
+        (
+            r"initrd=EFI\debian\initrd.img",
+            {"kernelparams": [("initrd", r"EFI\debian\initrd.img")]},
+        ),
     ),
 )
 def test_kernelparams_return_linux(cmdline, expectation):
