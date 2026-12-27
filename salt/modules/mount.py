@@ -52,9 +52,12 @@ def _active_mountinfo(ret):
         msg = "File not readable {0}"
         raise CommandExecutionError(msg.format(filename))
 
-    if "disk.blkid" not in __context__:
-        __context__["disk.blkid"] = __salt__["disk.blkid"]()
-    blkid_info = __context__["disk.blkid"]
+    if "disk.blkid" in __salt__:
+        if "disk.blkid" not in __context__:
+            __context__["disk.blkid"] = __salt__["disk.blkid"]()
+        blkid_info = __context__["disk.blkid"]
+    else:
+        blkid_info = {}
 
     with salt.utils.files.fopen(filename) as ifile:
         for line in ifile:

@@ -136,6 +136,26 @@ def test_active():
             assert mount.active() == {}
 
 
+def test_active_mountinfo_without_blkid_module():
+    """
+    Network mounts must remain inspectable on systems where the disk.blkid
+    execution module is unavailable. Regression test for #65441.
+    """
+    mountinfo = "40 30 0:44 / /mnt/nfs rw,relatime - nfs4 server:/export rw\n"
+    with patch.dict(mount.__grains__, {"os": "Linux", "kernel": "Linux"}), patch.dict(
+        mount.__salt__, {"cmd.run_stdout": MagicMock(return_value="")}, clear=True
+    ), patch.dict(mount.__context__, {}, clear=True), patch.object(
+        os, "access", MagicMock(return_value=True)
+    ), patch(
+        "salt.utils.files.fopen", mock_open(read_data=mountinfo)
+    ):
+        ret = mount._active_mountinfo({})
+
+    assert ret["/mnt/nfs"]["device"] == "server:/export"
+    assert ret["/mnt/nfs"]["device_uuid"] is None
+    assert ret["/mnt/nfs"]["device_label"] is None
+
+
 def test_fstab_entry_ignores_opt_ordering():
     entry = mount._fstab_entry(
         name="/tmp",
