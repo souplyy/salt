@@ -109,3 +109,87 @@ def test_down_default_does_not_delete_keys():
         assert manage.down(tgt="minion-a") == ["minion-a"]
     assert status.call_args.kwargs["tgt"] == "minion-a"
     wheel.assert_not_called()
+
+
+def test_safe_accept_validates_current_fingerprints():
+    """
+    safe_accept must unwrap salt-ssh returns, compare SHA256 fingerprints, and
+    use the minion ID rather than the roster alias. Regression test for #54887.
+    """
+    fingerprint = ":".join(["ab"] * 32)
+    ssh_result = {
+        "roster-alias": {
+            "return": fingerprint,
+            "id": "minion1",
+            "retcode": 0,
+        }
+    }
+    opts = {"hash_type": "sha256", "conf_file": "/etc/salt/master"}
+    ssh_client = MagicMock()
+    ssh_client.cmd.return_value = ssh_result
+    key = MagicMock()
+    key.__enter__.return_value = key
+    key.finger.return_value = {
+        "minions": {},
+        "minions_pre": {"minion1": fingerprint},
+    }
+    jid_event = MagicMock()
+
+    with patch.object(manage, "__opts__", opts, create=True), patch.object(
+        manage, "__jid_event__", jid_event, create=True
+    ), patch(
+        "salt.runners.manage.salt.client.ssh.client.SSHClient",
+        return_value=ssh_client,
+    ) as ssh_class, patch(
+        "salt.runners.manage.salt.key.Key", return_value=key
+    ), patch(
+        "salt.runners.manage.subprocess.call", return_value=0
+    ) as subprocess_call:
+        accepted, failures = manage.safe_accept("roster-alias")
+
+    assert failures == {}
+    assert accepted == ssh_result
+    ssh_class.assert_called_once_with(mopts=opts)
+    ssh_client.cmd.assert_called_once_with(
+        "roster-alias", "key.finger", arg=["sha256"], tgt_type="glob"
+    )
+    key.finger.assert_called_once_with("minion1")
+    subprocess_call.assert_called_once_with(["salt-key", "-qya", "minion1"])
+
+
+def test_safe_accept_handles_multiple_results_without_mutating_returns():
+    """
+    Existing and rejected keys must not mutate the salt-ssh return dictionary
+    while it is being iterated. Regression test for #54887.
+    """
+    fingerprint = ":".join(["ab"] * 32)
+    other_fingerprint = ":".join(["cd"] * 32)
+    ssh_result = {
+        "already": {"return": fingerprint, "id": "accepted-minion"},
+        "mismatch": {"return": fingerprint, "id": "mismatched-minion"},
+    }
+    ssh_client = MagicMock()
+    ssh_client.cmd.return_value = ssh_result
+    key = MagicMock()
+    key.__enter__.return_value = key
+    key.finger.side_effect = lambda minion: {
+        "minions": {"accepted-minion": fingerprint},
+        "minions_pre": {"mismatched-minion": other_fingerprint},
+    }
+
+    with patch.object(
+        manage, "__opts__", {"hash_type": "sha256"}, create=True
+    ), patch.object(manage, "__jid_event__", MagicMock(), create=True), patch(
+        "salt.runners.manage.salt.client.ssh.client.SSHClient",
+        return_value=ssh_client,
+    ), patch(
+        "salt.runners.manage.salt.key.Key", return_value=key
+    ), patch(
+        "salt.runners.manage.subprocess.call", return_value=0
+    ) as subprocess_call:
+        accepted, failures = manage.safe_accept("target")
+
+    assert accepted == {}
+    assert list(failures) == ["mismatched-minion"]
+    assert "does not match" in failures["mismatched-minion"]
+    subprocess_call.assert_not_called()

@@ -3,6 +3,7 @@ General management functions for salt, tools like seeing what hosts are up
 and what hosts are down
 """
 
+import hashlib
 import logging
 import operator
 import os
@@ -15,6 +16,7 @@ import uuid
 
 import salt.client
 import salt.client.ssh
+import salt.client.ssh.client
 import salt.key
 import salt.utils.compat
 import salt.utils.files
@@ -24,8 +26,6 @@ import salt.utils.versions
 import salt.version
 import salt.wheel
 from salt.exceptions import SaltClientError, SaltInvocationError, SaltSystemExit
-
-FINGERPRINT_REGEX = re.compile(r"^([a-f0-9]{2}:){15}([a-f0-9]{2})$")
 
 log = logging.getLogger(__name__)
 
@@ -554,34 +554,49 @@ def safe_accept(target, tgt_type="glob"):
         salt-run manage.safe_accept my_minion
         salt-run manage.safe_accept minion1,minion2 tgt_type=list
     """
-    ssh_client = salt.client.ssh.client.SSHClient()
-    ret = ssh_client.cmd(target, "key.finger", tgt_type=tgt_type)
+    hash_type = __opts__.get("hash_type", "sha256")
+    fingerprint_bytes = hashlib.new(hash_type).digest_size
+    fingerprint_regex = re.compile(
+        rf"^([a-f0-9]{{2}}:){{{fingerprint_bytes - 1}}}([a-f0-9]{{2}})$"
+    )
 
+    ssh_client = salt.client.ssh.client.SSHClient(mopts=__opts__)
+    ret = ssh_client.cmd(target, "key.finger", arg=[hash_type], tgt_type=tgt_type)
+
+    accepted = {}
     failures = {}
-    for minion, finger in ret.items():
-        if not FINGERPRINT_REGEX.match(finger):
-            failures[minion] = finger
+    for roster_target, result in ret.items():
+        if isinstance(result, dict):
+            finger = result.get("return")
+            minion = result.get("id", roster_target)
         else:
-            with salt.key.Key(__opts__) as salt_key:
-                fingerprints = salt_key.finger(minion)
-            accepted = fingerprints.get("minions", {})
-            pending = fingerprints.get("minions_pre", {})
-            if minion in accepted:
-                del ret[minion]
-                continue
-            elif minion not in pending:
-                failures[minion] = f"Minion key {minion} not found by salt-key"
-            elif pending[minion] != finger:
-                failures[minion] = (
-                    "Minion key {} does not match the key in salt-key: {}".format(
-                        finger, pending[minion]
-                    )
-                )
-            else:
-                subprocess.call(["salt-key", "-qya", minion])
+            finger = result
+            minion = roster_target
 
-        if minion in failures:
-            del ret[minion]
+        if not isinstance(finger, str) or not fingerprint_regex.match(finger):
+            failures[minion] = finger
+            continue
+
+        with salt.key.Key(__opts__) as salt_key:
+            fingerprints = salt_key.finger(minion)
+        existing_accepted = fingerprints.get("minions", {})
+        pending = fingerprints.get("minions_pre", {})
+        if minion in existing_accepted:
+            continue
+        if minion not in pending:
+            failures[minion] = f"Minion key {minion} not found by salt-key"
+        elif pending[minion] != finger:
+            failures[minion] = (
+                "Minion key {} does not match the key in salt-key: {}".format(
+                    finger, pending[minion]
+                )
+            )
+        else:
+            retcode = subprocess.call(["salt-key", "-qya", minion])
+            if retcode:
+                failures[minion] = f"Unable to accept minion key {minion} with salt-key"
+            else:
+                accepted[roster_target] = result
 
     if failures:
         print("safe_accept failed on the following minions:")
@@ -591,8 +606,10 @@ def safe_accept(target, tgt_type="glob"):
             print(message)
             print("")
 
-    __jid_event__.fire_event({"message": f"Accepted {len(ret):d} keys"}, "progress")
-    return ret, failures
+    __jid_event__.fire_event(
+        {"message": f"Accepted {len(accepted):d} keys"}, "progress"
+    )
+    return accepted, failures
 
 
 def versions():
