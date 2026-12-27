@@ -303,6 +303,23 @@ def configure_loader_modules(salt_minion_factory):
         }
 
 
+def test_set_retcode_empty_state_run_is_successful():
+    """
+    An empty state return is a successful no-op, not a failed state run.
+    Regression test for #66648.
+    """
+    state.__context__.clear()
+    state._set_retcode({}, highstate={"__sls__": "emptycond"})
+    assert state.__context__["retcode"] == salt.defaults.exitcodes.EX_OK
+
+
+def test_set_retcode_failed_state_is_unsuccessful():
+    """A failed state result still sets the state failure exit code."""
+    state.__context__.clear()
+    state._set_retcode({"state-id": {"result": False, "changes": {}, "comment": ""}})
+    assert state.__context__["retcode"] == salt.defaults.exitcodes.EX_STATE_FAILURE
+
+
 def test_running():
     """
     Test of checking i fthe state function is already running

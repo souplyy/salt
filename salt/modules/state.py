@@ -108,6 +108,12 @@ def _set_retcode(ret, highstate=None):
     if isinstance(ret, list):
         __context__["retcode"] = salt.defaults.exitcodes.EX_STATE_COMPILER_ERROR
         return
+    if ret == {}:
+        # An SLS can legitimately render no states, for example when all of
+        # its declarations are behind false Jinja conditions. Running zero
+        # states is vacuously successful; rendering errors are represented
+        # as a list and handled above.
+        return
     if not __utils__["state.check_result"](ret, highstate=highstate):
         __context__["retcode"] = salt.defaults.exitcodes.EX_STATE_FAILURE
 
