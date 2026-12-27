@@ -167,6 +167,8 @@ def levelise(level):
     if level is True:
         return True, True
     if isinstance(level, int):
+        if level < 0:
+            raise ValueError("level must be a non-negative integer")
         return True, level - 1
     try:  # a sequence
         deep, subs = int(level[0]), level[1:]
