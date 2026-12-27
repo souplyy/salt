@@ -187,11 +187,12 @@ def verify_files(files, user):
     Verify that the named files exist and are owned by the named user
     """
     if salt.utils.platform.is_windows():
-        return True
-
-    # after confirming not running Windows
-    pwnam = _get_pwnam(user)
-    uid = pwnam[2]
+        # Windows uses a different ownership model, but creating the missing
+        # directories and log files is still required.
+        uid = None
+    else:
+        pwnam = _get_pwnam(user)
+        uid = pwnam[2]
 
     for fn_ in files:
         dirname = os.path.dirname(fn_)
@@ -222,7 +223,7 @@ def verify_files(files, user):
             raise SaltSystemExit(msg=msg)
 
         stats = os.stat(fn_)
-        if uid != stats.st_uid:
+        if uid is not None and uid != stats.st_uid:
             try:
                 os.chown(fn_, uid, -1)
             except OSError:
