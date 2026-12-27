@@ -8,6 +8,7 @@ Support for APT (Advanced Packaging Tool)
     <module-provider-override>`.
 """
 
+import contextlib
 import copy
 import fnmatch
 import logging
@@ -15,6 +16,7 @@ import os
 import pathlib
 import re
 import shutil
+import tempfile
 import time
 from urllib.error import HTTPError
 from urllib.request import Request as _Request
@@ -447,6 +449,42 @@ def refresh_db(cache_valid_time=0, failhard=False, **kwargs):
     return ret
 
 
+@contextlib.contextmanager
+def _linked_deb_commands(cmds):
+    """
+    Yield apt commands with local package paths linked to names ending in
+    ``.deb``.
+
+    Cached remote package filenames can contain query-string data after the
+    original ``.deb`` suffix. apt rejects those paths even though they are
+    valid Debian package files.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="salt-apt-deb-links-", dir=__opts__.get("cachedir")
+    ) as linkdir:
+        link_count = 0
+        linked_cmds = []
+        for cmd in cmds:
+            linked_cmd = []
+            for arg in cmd:
+                if (
+                    isinstance(arg, str)
+                    and os.path.isabs(arg)
+                    and os.path.isfile(arg)
+                    and not arg.endswith(".deb")
+                ):
+                    link = os.path.join(linkdir, f"package-{link_count}.deb")
+                    link_count += 1
+                    try:
+                        os.link(arg, link)
+                    except OSError:
+                        os.symlink(arg, link)
+                    arg = link
+                linked_cmd.append(arg)
+            linked_cmds.append(linked_cmd)
+        yield linked_cmds
+
+
 def install(
     name=None,
     refresh=False,
@@ -851,10 +889,11 @@ def install(
         if to_unhold:
             unhold(pkgs=to_unhold)
 
-        for cmd in cmds:
-            out = _call_apt(cmd, **kwargs)
-            if out["retcode"] != 0 and out["stderr"]:
-                errors.append(out["stderr"])
+        with _linked_deb_commands(cmds) as linked_cmds:
+            for cmd in linked_cmds:
+                out = _call_apt(cmd, **kwargs)
+                if out["retcode"] != 0 and out["stderr"]:
+                    errors.append(out["stderr"])
 
         __context__.pop("pkg.list_pkgs", None)
         new = list_pkgs()

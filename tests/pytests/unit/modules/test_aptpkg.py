@@ -1002,6 +1002,56 @@ def test_install(install_var):
                 assert expected_call in mock_call_apt.mock_calls
 
 
+def test_install_links_cached_deb_when_query_string_hides_suffix(tmp_path):
+    """
+    apt requires local package paths to end in .deb even when the cached
+    filename contains query-string data. Regression test for #66443.
+    """
+    cached_deb = tmp_path / "package.deb-private_token=abcd"
+    cached_deb.write_bytes(b"deb contents")
+    seen = {}
+
+    patch_kwargs = {
+        "__salt__": {
+            "pkg_resource.parse_targets": MagicMock(
+                return_value=([str(cached_deb)], "file")
+            ),
+            "lowpkg.bin_pkg_info": MagicMock(
+                return_value={"name": "test-package", "version": "1.0"}
+            ),
+            "pkg_resource.sort_pkglist": MagicMock(),
+            "pkg_resource.stringify": MagicMock(),
+        }
+    }
+
+    def call_apt(cmd, **kwargs):
+        package_arg = cmd[-1]
+        seen["package_arg"] = package_arg
+        seen["exists_during_install"] = os.path.exists(package_arg)
+        seen["samefile"] = pathlib.Path(package_arg).samefile(cached_deb)
+        return {"retcode": 0, "stdout": "", "stderr": ""}
+
+    with patch.multiple(
+        aptpkg, list_pkgs=MagicMock(side_effect=[{}, {}]), **patch_kwargs
+    ), patch(
+        "salt.modules.aptpkg.get_selections", MagicMock(return_value={"hold": []})
+    ), patch(
+        "salt.modules.aptpkg._call_apt", MagicMock(side_effect=call_apt)
+    ):
+        aptpkg.install(
+            sources=[
+                {
+                    "test-package": "https://example.invalid/package.deb?private_token=abcd"
+                }
+            ]
+        )
+
+    assert seen["package_arg"].endswith(".deb")
+    assert seen["package_arg"] != str(cached_deb)
+    assert seen["exists_during_install"] is True
+    assert seen["samefile"] is True
+
+
 def test_install_preserves_multiarch_pkg_names_when_split_arch_is_false():
     """
     Test aptpkg.install preserves explicit multiarch package names.
