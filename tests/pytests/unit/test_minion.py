@@ -4280,6 +4280,52 @@ def test_eval_master_random_master_warning_for_real_single_master(minion_opts, c
     assert "random_master is True but there is only one master specified" in caplog.text
 
 
+def test_eval_master_preserves_failover_list_when_dns_resolution_fails_66534(
+    minion_opts,
+):
+    """
+    If no failover master resolves during startup, the next failed connection
+    attempt must still evaluate the complete master list instead of collapsing
+    the configuration to the last unresolved master. Regression test for
+    #66534.
+    """
+    minion_opts.update(
+        {
+            "master": ["master1", "master2"],
+            "master_type": "failover",
+            "master_failback": True,
+            "master_failback_interval": 0,
+            "master_alive_interval": 30,
+            "retry_dns": 0,
+            "random_master": False,
+            "master_tries": 1,
+            "acceptance_wait_time": 0,
+        }
+    )
+    io_loop = tornado.ioloop.IOLoop()
+    minion = salt.minion.MinionBase(minion_opts)
+    try:
+        with patch(
+            "salt.minion.resolve_dns", side_effect=SaltClientError("unresolvable")
+        ), patch("salt.minion.prep_ip_port", return_value={}):
+            with pytest.raises(SaltClientError, match="No master could be resolved"):
+                io_loop.run_sync(lambda: minion.eval_master(minion_opts))
+
+            assert minion_opts["master"] == "master2"
+            assert minion_opts["master_list"] == ["master1", "master2"]
+
+            with pytest.raises(SaltClientError, match="No master could be resolved"):
+                io_loop.run_sync(
+                    lambda: minion.eval_master(minion_opts, failed=True, failback=True)
+                )
+
+            assert minion_opts["master"] == "master2"
+            assert minion_opts["master_list"] == ["master1", "master2"]
+            assert minion_opts["local_masters"] == ["master1", "master2"]
+    finally:
+        io_loop.close()
+
+
 # ---------------------------------------------------------------------------
 # Graceful-stop fixup unit tests (issue #70050 audit follow-up)
 # ---------------------------------------------------------------------------

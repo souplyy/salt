@@ -1345,7 +1345,11 @@ class MinionBase:
                     ):
                         opts["master_failback_interval"] = opts["master_alive_interval"]
                 # if opts['master'] is a str and we have never created opts['master_list']
-                elif isinstance(opts["master"], str) and ("master_list" not in opts):
+                elif (
+                    isinstance(opts["master"], str)
+                    and ("master_list" not in opts)
+                    and not failed
+                ):
                     # We have a string, but a list was what was intended. Convert.
                     # See issue 23611 for details
                     opts["master"] = [opts["master"]]
@@ -1419,6 +1423,8 @@ class MinionBase:
             last_exc = None
             opts["master_uri_list"] = []
             opts["local_masters"] = copy.copy(opts["master"])
+            if "master_list" not in opts:
+                opts["master_list"] = copy.copy(opts["master"])
 
             # shuffle the masters and then loop through them
             if opts["random_master"]:
