@@ -728,8 +728,15 @@ class SourcesList:
                 files[source.file].append("\n")
             files[source.file].append(str(source) + "\n")
         for file in files:
+            contents = "".join(files[file])
+            try:
+                with salt.utils.files.fopen(file) as f:
+                    if f.read() == contents:
+                        continue
+            except FileNotFoundError:
+                pass
             with salt.utils.files.fopen(file, "w") as f:
-                f.write("".join(files[file]))
+                f.write(contents)
 
 
 def _invalid(line):
