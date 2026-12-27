@@ -520,6 +520,19 @@ def _verify_high(high: dict) -> list[str]:
                                     f"'{id_}' in SLS '{body['__sls__']}' needs to be "
                                     "formed as a list"
                                 )
+                            else:
+                                for name_entry in arg[argfirst]:
+                                    if not isinstance(name_entry, dict):
+                                        continue
+                                    if len(name_entry) != 1 or not isinstance(
+                                        next(iter(name_entry.values())), list
+                                    ):
+                                        errors.append(
+                                            "The 'names' argument entry "
+                                            f"{name_entry!r} in state '{id_}' in SLS "
+                                            f"'{body['__sls__']}' must map a single "
+                                            "name to a list of arguments"
+                                        )
                         if argfirst in STATE_REQUISITE_KEYWORDS:
                             if not isinstance(arg[argfirst], list):
                                 errors.append(

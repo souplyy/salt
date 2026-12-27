@@ -1224,6 +1224,31 @@ def test_verify_high_too_many_functions_declared_error_message(
         assert any(err_msg in x for x in res)
 
 
+@pytest.mark.parametrize("verifier", (salt.state.State, salt.state.Compiler))
+def test_verify_high_names_entry_with_empty_arguments(verifier, minion_opts):
+    """
+    A trailing colon inside a names entry should produce a state-structure
+    error rather than an invalid-arguments TypeError. Regression test for
+    #50691.
+    """
+    high = {
+        "Test Breakage": {
+            "cmd.run": [{"names": [{'echo "something"': None}]}],
+            "__sls__": "test",
+        }
+    }
+    with patch("salt.state.State._gather_pillar"):
+        if verifier is salt.state.Compiler:
+            state_obj = verifier(minion_opts, [])
+        else:
+            state_obj = verifier(minion_opts)
+        errors = state_obj.verify_high(high)
+
+    assert any(
+        "must map a single name to a list of arguments" in error for error in errors
+    )
+
+
 def test_load_modules_pkg(minion_opts):
     """
     Test load_modules when using this state:
