@@ -309,6 +309,31 @@ def test_tcppubserverpublisher_connect_ipv4():
     assert captured_family == [socket.AF_INET]
 
 
+def test_tcppubserverpublisher_client_socket_does_not_use_reuseaddr():
+    """
+    The publish-channel client socket is never bound, so SO_REUSEADDR serves
+    no purpose and can break outbound connections on Windows. Regression test
+    for #70664.
+    """
+    io_loop = tornado.ioloop.IOLoop()
+    publisher = salt.transport.tcp._TCPPubServerPublisher(
+        host="127.0.0.1", port=4511, path=None, io_loop=io_loop
+    )
+    sock = MagicMock()
+    stream = MagicMock()
+    stream.connect = AsyncMock(side_effect=OSError("connect failed"))
+    stream.closed.return_value = True
+    publisher._connecting_future = tornado.concurrent.Future()
+
+    with patch("salt.transport.tcp.socket.socket", return_value=sock), patch(
+        "salt.transport.tcp.tornado.iostream.IOStream", return_value=stream
+    ):
+        io_loop.run_sync(lambda: publisher._connect(timeout=0), timeout=3)
+
+    io_loop.close()
+    sock.setsockopt.assert_not_called()
+
+
 def test_tcppubserverpublisher_connect_ipv6():
     """_TCPPubServerPublisher uses AF_INET6 when connecting to an IPv6 address."""
     io_loop = tornado.ioloop.IOLoop()
