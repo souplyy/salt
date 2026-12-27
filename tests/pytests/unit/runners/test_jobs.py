@@ -73,6 +73,33 @@ def test_list_jobs_with_search_target():
         assert jobs.list_jobs(search_target="non-existant") == returns["non-existant"]
 
 
+def test_list_jobs_search_target_handles_noniterable_target():
+    """
+    Corrupted job-cache entries must not break target filtering. Regression
+    test for #68780.
+    """
+    mock_jobs_cache = {
+        "20160524035503086853": {
+            "Arguments": [],
+            "Function": "test.ping",
+            "StartTime": "2016, May 24 03:55:03.086853",
+            "Target": None,
+            "Target-type": "glob",
+            "User": "root",
+        }
+    }
+
+    def return_mock_jobs():
+        return mock_jobs_cache
+
+    class MockMasterMinion:
+        def __init__(self, *args, **kwargs):
+            self.returners = {"local_cache.get_jids": return_mock_jobs}
+
+    with patch.object(salt.minion, "MasterMinion", MockMasterMinion):
+        assert jobs.list_jobs(search_target="node-1-1.com") == {}
+
+
 def test_list_jobs_search_metadata_state_apply():
     """
     Ensure list_jobs search_metadata matches jobs whose metadata was
